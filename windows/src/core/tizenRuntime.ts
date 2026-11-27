@@ -20,7 +20,10 @@ const PREFS_STORAGE_KEY = 'fluxtv_tizen_prefs_v1';
 const CATALOG_STORAGE_KEY = 'fluxtv_tizen_catalog_v1';
 
 export function isTizenTv(): boolean {
-  return typeof window !== 'undefined' && (Boolean(window.tizen) || /Tizen/i.test(navigator.userAgent || ''));
+  return (
+    typeof window !== 'undefined' &&
+    (Boolean(window.tizen) || /Tizen/i.test(navigator.userAgent || '') || !window.luminaBridge?.isElectron)
+  );
 }
 
 export function mapTizenKeyCode(keyCode: number): string | null {
@@ -44,6 +47,17 @@ export function mapTizenKeyCode(keyCode: number): string | null {
   }
 }
 
+export function mapDirectionFromEvent(
+  key: string,
+  keyCode: number
+): 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight' | null {
+  if (keyCode === 37 || key === 'ArrowLeft' || key === 'Left') return 'ArrowLeft';
+  if (keyCode === 38 || key === 'ArrowUp' || key === 'Up') return 'ArrowUp';
+  if (keyCode === 39 || key === 'ArrowRight' || key === 'Right') return 'ArrowRight';
+  if (keyCode === 40 || key === 'ArrowDown' || key === 'Down') return 'ArrowDown';
+  return null;
+}
+
 function safeReadJson<T>(key: string): T | null {
   try {
     const raw = window.localStorage.getItem(key);
@@ -64,10 +78,12 @@ function safeWriteJson(key: string, value: unknown): boolean {
 
 /**
  * Installs a localStorage + direct-fetch bridge when running on Samsung Tizen TV
- * (or standard browser) where Electron's preload bridge is not present.
+ * where Electron's preload bridge is not present.
  */
 export function installTizenBridgeIfNeeded(): void {
   if (typeof window === 'undefined' || window.luminaBridge?.isElectron) return;
+
+  document.documentElement.setAttribute('data-tv-mode', 'true');
 
   window.luminaBridge = {
     isElectron: false,
@@ -94,7 +110,6 @@ export function installTizenBridgeIfNeeded(): void {
     },
     savePrefs: async (prefs: LuminaPrefsData) => safeWriteJson(PREFS_STORAGE_KEY, prefs),
     saveCatalog: async (catalog: LuminaCatalogData) => {
-      // Trim programs if localStorage quota (~5MB on Tizen) is exceeded
       if (safeWriteJson(CATALOG_STORAGE_KEY, catalog)) return true;
       return safeWriteJson(CATALOG_STORAGE_KEY, {
         ...catalog,
@@ -117,7 +132,7 @@ export function installTizenBridgeIfNeeded(): void {
       });
     },
     startOnboardingServer: async () => {
-      throw new Error('On Samsung TV, enter your M3U or Xtream Codes playlist directly using your remote.');
+      throw new Error('QR server is desktop-only; use remote entry on Samsung TV.');
     },
     stopOnboardingServer: async () => true,
     onOnboardingSubmission: () => () => {},
@@ -134,29 +149,76 @@ export function installTizenBridgeIfNeeded(): void {
   };
 }
 
+let currentTvFocusEl: HTMLElement | null = null;
+
+function setTvFocus(el: HTMLElement | null): void {
+  if (currentTvFocusEl && currentTvFocusEl !== el) {
+    currentTvFocusEl.classList.remove('is-focused');
+  }
+  currentTvFocusEl = el;
+  if (!el) return;
+  el.classList.add('is-focused');
+  try {
+    el.focus({ preventScroll: true });
+  } catch {
+    el.focus();
+  }
+  try {
+    el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+  } catch {
+    el.scrollIntoView(false);
+  }
+}
+
 function getFocusableElements(): HTMLElement[] {
   const nodes = document.querySelectorAll<HTMLElement>(
-    'button:not([disabled]), [tabindex="0"], input:not([disabled]), select:not([disabled]), .lumina-focusable'
+    'button:not([disabled]), [role="button"], [tabindex="0"], input:not([disabled]), select:not([disabled]), .lumina-focusable'
   );
+  const seen = new Set<HTMLElement>();
   const visible: HTMLElement[] = [];
   for (let i = 0; i < nodes.length; i++) {
     const el = nodes[i];
+    if (seen.has(el)) continue;
     const rect = el.getBoundingClientRect();
-    if (rect.width > 0 && rect.height > 0) {
+    if (rect.width > 4 && rect.height > 4) {
+      seen.add(el);
       visible.push(el);
     }
   }
   return visible;
 }
 
+function ensureInitialTvFocus(): void {
+  const active = document.activeElement as HTMLElement | null;
+  if (active && active !== document.body && active !== document.documentElement && document.contains(active)) {
+    const rect = active.getBoundingClientRect();
+    if (rect.width > 4 && rect.height > 4) {
+      active.classList.add('is-focused');
+      currentTvFocusEl = active;
+      return;
+    }
+  }
+  const preferred = document.querySelector<HTMLElement>('[data-tv-autofocus="true"]');
+  if (preferred) {
+    const r = preferred.getBoundingClientRect();
+    if (r.width > 4 && r.height > 4) {
+      setTvFocus(preferred);
+      return;
+    }
+  }
+  const candidates = getFocusableElements();
+  if (candidates.length > 0) {
+    setTvFocus(candidates[0]);
+  }
+}
+
 function moveSpatialFocus(direction: 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight'): boolean {
   const candidates = getFocusableElements();
   if (!candidates.length) return false;
 
-  const active = document.activeElement as HTMLElement | null;
+  const active = (document.activeElement as HTMLElement | null) || currentTvFocusEl;
   if (!active || !candidates.includes(active)) {
-    candidates[0].focus();
-    candidates[0].scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    setTvFocus(candidates[0]);
     return true;
   }
 
@@ -179,24 +241,24 @@ function moveSpatialFocus(direction: 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'Ar
     let primary = 0;
     let secondary = 0;
     if (direction === 'ArrowRight') {
-      if (dx <= 6) continue;
+      if (dx <= 8) continue;
       primary = dx;
       secondary = Math.abs(dy);
     } else if (direction === 'ArrowLeft') {
-      if (dx >= -6) continue;
+      if (dx >= -8) continue;
       primary = -dx;
       secondary = Math.abs(dy);
     } else if (direction === 'ArrowDown') {
-      if (dy <= 6) continue;
+      if (dy <= 8) continue;
       primary = dy;
       secondary = Math.abs(dx);
     } else {
-      if (dy >= -6) continue;
+      if (dy >= -8) continue;
       primary = -dy;
       secondary = Math.abs(dx);
     }
 
-    const score = primary + secondary * 2.4;
+    const score = primary + secondary * 2.2;
     if (score < bestScore) {
       bestScore = score;
       best = el;
@@ -204,18 +266,17 @@ function moveSpatialFocus(direction: 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'Ar
   }
 
   if (best) {
-    best.focus();
-    best.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    setTvFocus(best);
     return true;
   }
   return false;
 }
 
 /**
- * Registers Samsung Tizen TV remote keys and enables D-pad spatial navigation.
+ * Registers Samsung Tizen TV remote keys and enables full D-pad spatial navigation.
  */
 export function initTizenRemoteNavigation(): void {
-  if (typeof window === 'undefined') return;
+  if (typeof window === 'undefined' || window.luminaBridge?.isElectron) return;
 
   try {
     const tvKeys = [
@@ -239,6 +300,28 @@ export function initTizenRemoteNavigation(): void {
     // Ignore outside Tizen TV
   }
 
+  // Keep visible focus on an interactive element whenever screens change
+  window.setTimeout(ensureInitialTvFocus, 350);
+  const observer = new MutationObserver(() => {
+    window.setTimeout(ensureInitialTvFocus, 80);
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+
+  window.addEventListener(
+    'focusin',
+    (e) => {
+      const target = e.target as HTMLElement | null;
+      if (target && target !== document.body) {
+        if (currentTvFocusEl && currentTvFocusEl !== target) {
+          currentTvFocusEl.classList.remove('is-focused');
+        }
+        currentTvFocusEl = target;
+        target.classList.add('is-focused');
+      }
+    },
+    true
+  );
+
   window.addEventListener(
     'keydown',
     (e: KeyboardEvent) => {
@@ -254,14 +337,30 @@ export function initTizenRemoteNavigation(): void {
         return;
       }
 
-      if (
-        isTizenTv() &&
-        (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'ArrowLeft' || e.key === 'ArrowRight')
-      ) {
-        const tag = (e.target as HTMLElement | null)?.tagName;
-        if (tag === 'INPUT' || tag === 'TEXTAREA') return;
-        if (moveSpatialFocus(e.key)) {
+      const dir = mapDirectionFromEvent(e.key, e.keyCode);
+      if (dir) {
+        const active = document.activeElement as HTMLElement | null;
+        const isTextInput = active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA');
+        // Allow Left/Right inside text inputs to move cursor; Up/Down always navigates between fields/buttons!
+        if (isTextInput && (dir === 'ArrowLeft' || dir === 'ArrowRight')) {
+          return;
+        }
+        e.preventDefault();
+        e.stopPropagation();
+        moveSpatialFocus(dir);
+        return;
+      }
+
+      // Samsung Remote OK / Enter (keyCode 13)
+      if (e.keyCode === 13 || e.key === 'Enter') {
+        const active = (document.activeElement as HTMLElement | null) || currentTvFocusEl;
+        if (!active || active === document.body) {
+          ensureInitialTvFocus();
+          return;
+        }
+        if (active.tagName !== 'INPUT' && active.tagName !== 'TEXTAREA') {
           e.preventDefault();
+          active.click();
         }
       }
     },

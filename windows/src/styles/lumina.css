@@ -122,6 +122,7 @@ input, textarea {
 }
 
 .lumina-focusable:hover,
+.lumina-focusable:focus,
 .lumina-focusable:focus-visible,
 .lumina-focusable.is-focused {
   background: var(--card-focused);
@@ -136,6 +137,7 @@ input, textarea {
 }
 
 .lumina-focusable.is-selected:hover,
+.lumina-focusable.is-selected:focus,
 .lumina-focusable.is-selected:focus-visible,
 .lumina-focusable.is-selected.is-focused {
   border-color: var(--focus-ring);
@@ -147,7 +149,9 @@ input, textarea {
 }
 
 .lumina-primary-btn:hover,
-.lumina-primary-btn:focus-visible {
+.lumina-primary-btn:focus,
+.lumina-primary-btn:focus-visible,
+.lumina-primary-btn.is-focused {
   background: #3B82F6;
   border-color: #FFFFFF;
 }
@@ -209,6 +213,33 @@ input, textarea {
   outline: none;
 }
 
-.lumina-input:focus {
-  border-color: var(--focus-ring);
+.lumina-input:focus,
+.lumina-input.is-focused {
+  border-color: #38BDF8;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.35);
+}
+
+/* 10-foot Samsung Smart TV mode (high-visibility focus rings, crisp scaling, safe overscan) */
+html[data-tv-mode='true'] {
+  font-size: 18px;
+}
+
+html[data-tv-mode='true'] body {
+  cursor: none;
+}
+
+html[data-tv-mode='true'] .lumina-focusable:focus,
+html[data-tv-mode='true'] .lumina-focusable.is-focused,
+html[data-tv-mode='true'] button:focus,
+html[data-tv-mode='true'] button.is-focused {
+  outline: none;
+  border-color: #38BDF8 !important;
+  box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.42), 0 14px 32px rgba(0, 0, 0, 0.65) !important;
+  transform: scale(1.035);
+  z-index: 10;
+}
+
+html[data-tv-mode='true'] .lumina-input {
+  font-size: 18px;
+  padding: 14px 16px;
 }

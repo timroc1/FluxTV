@@ -342,6 +342,7 @@ export const HomeScreen: React.FC<Props> = ({
               <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 18, flexWrap: 'wrap' }}>
                 <button
                   type="button"
+                  data-tv-autofocus="true"
                   onClick={() => onWatchChannel(featured.channel)}
                   className="lumina-focusable lumina-primary-btn"
                   style={{
