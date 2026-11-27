@@ -784,7 +784,7 @@ export const LiveTvScreen: React.FC<Props> = ({
           borderRadius: 'var(--radius-card)',
           zIndex: contextChannel ? 1 : 4,
           overflow: 'hidden',
-          background: '#000'
+          background: snapshot.streamInfo.decoder === 'Samsung AVPlay (Hardware)' ? 'transparent' : '#000'
         }
       : {
           position: 'absolute',
@@ -795,8 +795,10 @@ export const LiveTvScreen: React.FC<Props> = ({
           borderRadius: 0,
           zIndex: 1,
           overflow: 'hidden',
-          background: '#000'
+          background: snapshot.streamInfo.decoder === 'Samsung AVPlay (Hardware)' ? 'transparent' : '#000'
         };
+
+  const isAvPlay = snapshot.streamInfo.decoder === 'Samsung AVPlay (Hardware)';
 
   return (
     <div
@@ -805,7 +807,7 @@ export const LiveTvScreen: React.FC<Props> = ({
         position: 'relative',
         width: '100%',
         height: '100%',
-        background: '#0B0D12',
+        background: isAvPlay ? 'transparent' : '#0B0D12',
         overflow: 'hidden'
       }}
     >
@@ -840,7 +842,8 @@ export const LiveTvScreen: React.FC<Props> = ({
             width: '100%',
             height: '100%',
             objectFit: objectFitForRatio(snapshot.aspectRatioMode),
-            background: '#000'
+            background: isAvPlay ? 'transparent' : '#000',
+            opacity: isAvPlay ? 0 : 1
           }}
         />
 

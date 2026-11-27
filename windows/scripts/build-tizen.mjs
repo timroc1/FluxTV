@@ -118,7 +118,8 @@ ${cssTag}    <script type="text/javascript" src="$WEBAPIS/webapis/webapis.js"></
     </script>
   </head>
   <body style="margin:0;background:#0B0D12;color:#F8FAFC;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
-    <div id="root">
+    <object id="av-player" type="application/avplayer" style="position:fixed;left:0;top:0;width:1920px;height:1080px;z-index:0;pointer-events:none;"></object>
+    <div id="root" style="position:relative;z-index:1;">
       <div style="width:100vw;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:radial-gradient(circle at 25% 15%,#141E36,#0B0D12 70%);">
         <img src="./icon.png" alt="FluxTV" style="width:96px;height:96px;border-radius:20px;" />
         <div style="font-size:34px;font-weight:800;letter-spacing:0.04em;color:#38BDF8;">FluxTV</div>

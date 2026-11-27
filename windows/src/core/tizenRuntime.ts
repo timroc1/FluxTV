@@ -149,131 +149,25 @@ export function installTizenBridgeIfNeeded(): void {
   };
 }
 
-let currentTvFocusEl: HTMLElement | null = null;
-
-function setTvFocus(el: HTMLElement | null): void {
-  if (currentTvFocusEl && currentTvFocusEl !== el) {
-    currentTvFocusEl.classList.remove('is-focused');
-  }
-  currentTvFocusEl = el;
-  if (!el) return;
-  el.classList.add('is-focused');
-  try {
-    el.focus({ preventScroll: true });
-  } catch {
-    el.focus();
-  }
-  try {
-    el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
-  } catch {
-    el.scrollIntoView(false);
-  }
-}
-
-function getFocusableElements(): HTMLElement[] {
-  const nodes = document.querySelectorAll<HTMLElement>(
-    'button:not([disabled]), [role="button"], [tabindex="0"], input:not([disabled]), select:not([disabled]), .lumina-focusable'
-  );
-  const seen = new Set<HTMLElement>();
-  const visible: HTMLElement[] = [];
-  for (let i = 0; i < nodes.length; i++) {
-    const el = nodes[i];
-    if (seen.has(el)) continue;
-    const rect = el.getBoundingClientRect();
-    if (rect.width > 4 && rect.height > 4) {
-      seen.add(el);
-      visible.push(el);
+function findScrollableAncestor(el: HTMLElement | null): HTMLElement | null {
+  let cur: HTMLElement | null = el;
+  while (cur && cur !== document.body && cur !== document.documentElement) {
+    const style = window.getComputedStyle(cur);
+    const overflowY = style.overflowY;
+    if ((overflowY === 'auto' || overflowY === 'scroll') && cur.scrollHeight > cur.clientHeight + 8) {
+      return cur;
     }
+    cur = cur.parentElement;
   }
-  return visible;
-}
-
-function ensureInitialTvFocus(): void {
-  const active = document.activeElement as HTMLElement | null;
-  if (active && active !== document.body && active !== document.documentElement && document.contains(active)) {
-    const rect = active.getBoundingClientRect();
-    if (rect.width > 4 && rect.height > 4) {
-      active.classList.add('is-focused');
-      currentTvFocusEl = active;
-      return;
-    }
-  }
-  const preferred = document.querySelector<HTMLElement>('[data-tv-autofocus="true"]');
-  if (preferred) {
-    const r = preferred.getBoundingClientRect();
-    if (r.width > 4 && r.height > 4) {
-      setTvFocus(preferred);
-      return;
-    }
-  }
-  const candidates = getFocusableElements();
-  if (candidates.length > 0) {
-    setTvFocus(candidates[0]);
-  }
-}
-
-function moveSpatialFocus(direction: 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight'): boolean {
-  const candidates = getFocusableElements();
-  if (!candidates.length) return false;
-
-  const active = (document.activeElement as HTMLElement | null) || currentTvFocusEl;
-  if (!active || !candidates.includes(active)) {
-    setTvFocus(candidates[0]);
-    return true;
-  }
-
-  const from = active.getBoundingClientRect();
-  const fx = from.left + from.width / 2;
-  const fy = from.top + from.height / 2;
-
-  let best: HTMLElement | null = null;
-  let bestScore = Number.POSITIVE_INFINITY;
-
-  for (let i = 0; i < candidates.length; i++) {
-    const el = candidates[i];
-    if (el === active) continue;
-    const r = el.getBoundingClientRect();
-    const cx = r.left + r.width / 2;
-    const cy = r.top + r.height / 2;
-    const dx = cx - fx;
-    const dy = cy - fy;
-
-    let primary = 0;
-    let secondary = 0;
-    if (direction === 'ArrowRight') {
-      if (dx <= 8) continue;
-      primary = dx;
-      secondary = Math.abs(dy);
-    } else if (direction === 'ArrowLeft') {
-      if (dx >= -8) continue;
-      primary = -dx;
-      secondary = Math.abs(dy);
-    } else if (direction === 'ArrowDown') {
-      if (dy <= 8) continue;
-      primary = dy;
-      secondary = Math.abs(dx);
-    } else {
-      if (dy >= -8) continue;
-      primary = -dy;
-      secondary = Math.abs(dx);
-    }
-
-    const score = primary + secondary * 2.2;
-    if (score < bestScore) {
-      bestScore = score;
-      best = el;
-    }
-  }
-
-  if (best) {
-    setTvFocus(best);
-    return true;
-  }
-  return false;
+  return null;
 }
 
 /**
- * Registers Samsung Tizen TV remote keys and enables full D-pad spatial navigation.
+ * Virtual Mouse Mode for Samsung Tizen TV remote:
+ * - Arrow keys move a sleek glowing on-screen pointer with smooth acceleration
+ * - Hovering over buttons/left rail triggers real hover & focus visuals
+ * - Moving near top/bottom edge of scrollable areas auto-scrolls smoothly
+ * - OK / Enter clicks the element directly under the pointer tip
  */
 export function initTizenRemoteNavigation(): void {
   if (typeof window === 'undefined' || window.luminaBridge?.isElectron) return;
@@ -300,27 +194,138 @@ export function initTizenRemoteNavigation(): void {
     // Ignore outside Tizen TV
   }
 
-  // Keep visible focus on an interactive element whenever screens change
-  window.setTimeout(ensureInitialTvFocus, 350);
-  const observer = new MutationObserver(() => {
-    window.setTimeout(ensureInitialTvFocus, 80);
-  });
-  observer.observe(document.body, { childList: true, subtree: true });
+  let cursorX = Math.round(window.innerWidth * 0.5);
+  let cursorY = Math.round(window.innerHeight * 0.45);
+  let hoveredEl: HTMLElement | null = null;
+  let hoveredFocusable: HTMLElement | null = null;
+  let lastDir: string | null = null;
+  let lastMoveTime = 0;
+  let streak = 0;
+  let hideTimer: number | null = null;
 
-  window.addEventListener(
-    'focusin',
-    (e) => {
-      const target = e.target as HTMLElement | null;
-      if (target && target !== document.body) {
-        if (currentTvFocusEl && currentTvFocusEl !== target) {
-          currentTvFocusEl.classList.remove('is-focused');
-        }
-        currentTvFocusEl = target;
-        target.classList.add('is-focused');
+  // Create visible glowing TV mouse pointer
+  const cursor = document.createElement('div');
+  cursor.id = 'flux-tv-cursor';
+  cursor.innerHTML = `<svg width="32" height="32" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path d="M4 3L23 13.5L14.5 16L11 24.5L4 3Z" fill="#FFFFFF" stroke="#38BDF8" stroke-width="2.2" stroke-linejoin="round"/>
+  </svg>`;
+  cursor.style.cssText = [
+    'position:fixed',
+    'left:0',
+    'top:0',
+    'width:32px',
+    'height:32px',
+    'pointer-events:none',
+    'z-index:999999',
+    'transform:translate3d(' + cursorX + 'px,' + cursorY + 'px,0)',
+    'filter:drop-shadow(0 3px 8px rgba(0,0,0,0.75))',
+    'transition:opacity 180ms ease'
+  ].join(';');
+
+  const mountCursor = () => {
+    if (!document.getElementById('flux-tv-cursor') && document.body) {
+      document.body.appendChild(cursor);
+    }
+  };
+  if (document.body) mountCursor();
+  else window.addEventListener('DOMContentLoaded', mountCursor);
+
+  const wakeCursor = () => {
+    mountCursor();
+    cursor.style.opacity = '1';
+    if (hideTimer !== null) window.clearTimeout(hideTimer);
+    hideTimer = window.setTimeout(() => {
+      cursor.style.opacity = '0.25';
+    }, 6000);
+  };
+
+  const updateHoverAtCursor = () => {
+    const el = document.elementFromPoint(cursorX, cursorY) as HTMLElement | null;
+    if (el !== hoveredEl) {
+      if (hoveredEl) {
+        hoveredEl.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, clientX: cursorX, clientY: cursorY }));
+        hoveredEl.dispatchEvent(new MouseEvent('mouseleave', { bubbles: false, clientX: cursorX, clientY: cursorY }));
       }
-    },
-    true
-  );
+      hoveredEl = el;
+      if (el) {
+        el.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, clientX: cursorX, clientY: cursorY }));
+        el.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false, clientX: cursorX, clientY: cursorY }));
+      }
+    }
+    if (el) {
+      el.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: cursorX, clientY: cursorY }));
+    }
+
+    const focusable = el?.closest('button, [role="button"], .lumina-focusable, input, select') as HTMLElement | null;
+    if (focusable !== hoveredFocusable) {
+      if (hoveredFocusable) hoveredFocusable.classList.remove('is-focused');
+      hoveredFocusable = focusable;
+      if (hoveredFocusable) hoveredFocusable.classList.add('is-focused');
+    }
+  };
+
+  const moveCursor = (dir: 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight') => {
+    const now = Date.now();
+    if (dir === lastDir && now - lastMoveTime < 220) {
+      streak = Math.min(streak + 1, 14);
+    } else {
+      streak = 0;
+    }
+    lastDir = dir;
+    lastMoveTime = now;
+
+    // Smooth acceleration: 18px precise tap -> up to 44px fast glide when holding arrow
+    const step = Math.round(18 + streak * 2.1);
+
+    if (dir === 'ArrowLeft') cursorX = Math.max(4, cursorX - step);
+    if (dir === 'ArrowRight') cursorX = Math.min(window.innerWidth - 8, cursorX + step);
+    if (dir === 'ArrowUp') cursorY = Math.max(4, cursorY - step);
+    if (dir === 'ArrowDown') cursorY = Math.min(window.innerHeight - 8, cursorY + step);
+
+    cursor.style.transform = `translate3d(${cursorX}px, ${cursorY}px, 0)`;
+    wakeCursor();
+    updateHoverAtCursor();
+
+    // Auto-scroll scrollable panels when cursor nears top or bottom edge
+    const scroller = findScrollableAncestor(hoveredEl);
+    if (scroller) {
+      const rect = scroller.getBoundingClientRect();
+      if (dir === 'ArrowDown' && cursorY > rect.bottom - 90) {
+        scroller.scrollTop += Math.max(45, step * 2);
+      } else if (dir === 'ArrowUp' && cursorY < rect.top + 90) {
+        scroller.scrollTop -= Math.max(45, step * 2);
+      }
+    }
+  };
+
+  const clickAtCursor = () => {
+    wakeCursor();
+    const el = document.elementFromPoint(cursorX, cursorY) as HTMLElement | null;
+    if (!el) return;
+
+    // Brief visual click pulse
+    cursor.style.transform = `translate3d(${cursorX}px, ${cursorY}px, 0) scale(0.84)`;
+    window.setTimeout(() => {
+      cursor.style.transform = `translate3d(${cursorX}px, ${cursorY}px, 0)`;
+    }, 110);
+
+    const inputEl = el.closest('input, textarea') as HTMLInputElement | null;
+    if (inputEl) {
+      inputEl.focus();
+      inputEl.click();
+      return;
+    }
+
+    const active = document.activeElement as HTMLElement | null;
+    if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')) {
+      active.blur();
+    }
+
+    const clickable = (el.closest('button, [role="button"], a, .lumina-focusable') as HTMLElement | null) || el;
+    clickable.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, clientX: cursorX, clientY: cursorY }));
+    clickable.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, clientX: cursorX, clientY: cursorY }));
+    clickable.click();
+  };
 
   window.addEventListener(
     'keydown',
@@ -333,37 +338,37 @@ export function initTizenRemoteNavigation(): void {
       }
       if (mapped) {
         e.preventDefault();
+        const active = document.activeElement as HTMLElement | null;
+        if (mapped === 'Escape' && active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')) {
+          active.blur();
+          return;
+        }
         window.dispatchEvent(new KeyboardEvent('keydown', { key: mapped, bubbles: true }));
         return;
       }
 
       const dir = mapDirectionFromEvent(e.key, e.keyCode);
       if (dir) {
+        e.preventDefault();
+        e.stopPropagation();
+        moveCursor(dir);
+        return;
+      }
+
+      // OK / Enter clicks wherever the virtual mouse pointer is resting
+      if (e.keyCode === 13 || e.key === 'Enter') {
         const active = document.activeElement as HTMLElement | null;
-        const isTextInput = active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA');
-        // Allow Left/Right inside text inputs to move cursor; Up/Down always navigates between fields/buttons!
-        if (isTextInput && (dir === 'ArrowLeft' || dir === 'ArrowRight')) {
+        if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')) {
+          // Pressing OK on Samsung's on-screen keyboard finishes typing; blur so cursor resumes
           return;
         }
         e.preventDefault();
         e.stopPropagation();
-        moveSpatialFocus(dir);
-        return;
-      }
-
-      // Samsung Remote OK / Enter (keyCode 13)
-      if (e.keyCode === 13 || e.key === 'Enter') {
-        const active = (document.activeElement as HTMLElement | null) || currentTvFocusEl;
-        if (!active || active === document.body) {
-          ensureInitialTvFocus();
-          return;
-        }
-        if (active.tagName !== 'INPUT' && active.tagName !== 'TEXTAREA') {
-          e.preventDefault();
-          active.click();
-        }
+        clickAtCursor();
       }
     },
     true
   );
+
+  wakeCursor();
 }

@@ -17,9 +17,11 @@ export interface RankedNbaChannel {
 const DIRECT_NBA_RE = /\b(nba|nba\s*tv|nba\s*pass|league\s*pass|basketball)\b/i;
 const NBA_TEAM_RE =
   /\b(lakers|celtics|warriors|knicks|heat|bulls|nuggets|mavericks|mavs|bucks|76ers|sixers|suns|clippers|thunder|spurs|nets|rockets|grizzlies|timberwolves|wolves|cavaliers|cavs|pacers|magic|hawks|raptors|pistons|kings|pelicans|blazers|jazz|hornets|wizards)\b/i;
-const NBA_BROADCAST_RE =
-  /\b(espn\s*2?|tnt|abc|tsn\s*[1-5]?|sportsnet|msg|yes\s*network|spectrum\s*sportsnet|fanduel\s*sports|bally\s*sports|nbc\s*sports|altitude|nesn|marquee|monumental)\b/i;
-const SPORTS_GROUP_RE = /\b(sport|sports|nba|basketball|espn|ppv|live\s*event)\b/i;
+const PURE_SPORTS_NETWORK_RE =
+  /\b(espn\s*2?|tnt\s*sports|tsn\s*[1-5]?|sportsnet|msg\s*(?:network|sports|2)?|yes\s*network|spectrum\s*sportsnet|fanduel\s*sports|bally\s*sports|nbc\s*sports|altitude\s*sports|nesn|marquee\s*sports|monumental\s*sports)\b/i;
+const GENERAL_NBA_NETWORK_RE = /\b(tnt|abc)\b/i;
+const SPORTS_GROUP_RE = /\b(sport|sports|nba|basketball|espn|ppv|live\s*event|league\s*pass)\b/i;
+const MATCHUP_HINT_RE = /\b(vs\.?|@|live|game|sports?)\b/i;
 
 export function selectTopNbaLiveChannels(
   channels: Channel[],
@@ -46,6 +48,7 @@ export function selectTopNbaLiveChannels(
     let score = 0;
     let matchKind: NbaMatchKind | null = null;
     let badgeLabel = 'NBA LIVE';
+    const isSportsGroup = SPORTS_GROUP_RE.test(group);
 
     if (DIRECT_NBA_RE.test(combined)) {
       score += 110;
@@ -59,19 +62,23 @@ export function selectTopNbaLiveChannels(
       } else {
         badgeLabel = 'NBA LIVE';
       }
-    } else if (NBA_TEAM_RE.test(combined)) {
+    } else if (NBA_TEAM_RE.test(raw) && (isSportsGroup || MATCHUP_HINT_RE.test(raw))) {
       score += 88;
       matchKind = 'nba';
       badgeLabel = 'NBA TEAM';
-    } else if (DIRECT_NBA_RE.test(progText) || NBA_TEAM_RE.test(progText)) {
+    } else if (DIRECT_NBA_RE.test(progText)) {
       score += 82;
       matchKind = 'nba';
       badgeLabel = 'ON AIR NOW';
-    } else if (NBA_BROADCAST_RE.test(raw)) {
+    } else if (PURE_SPORTS_NETWORK_RE.test(raw)) {
       score += 62;
       matchKind = 'broadcast';
       badgeLabel = 'NBA NETWORK';
-    } else if (SPORTS_GROUP_RE.test(group)) {
+    } else if (GENERAL_NBA_NETWORK_RE.test(raw) && isSportsGroup) {
+      score += 58;
+      matchKind = 'broadcast';
+      badgeLabel = 'NBA NETWORK';
+    } else if (isSportsGroup) {
       score += 24;
       matchKind = 'sports';
       badgeLabel = 'LIVE SPORTS';

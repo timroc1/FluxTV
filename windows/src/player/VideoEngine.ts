@@ -65,6 +65,9 @@ export class VideoEngine {
   private mediaProxyBaseUrl: string | null = null;
   private previewMuted = false;
   private proxyMode = false;
+  private avplayMode = false;
+  private avplayPositionMs = 0;
+  private avplayDurationMs = 0;
   private proxyStartOffsetSec = 0;
   private proxyAudioTrackIndex = 0;
   private audioSyncOffsetMs = 0;
@@ -208,6 +211,23 @@ export class VideoEngine {
   }
 
   togglePlayPause() {
+    if (this.avplayMode) {
+      const avplay = this.getAvPlay();
+      if (!avplay) return;
+      try {
+        const state = avplay.getState();
+        if (state === 'PLAYING') {
+          avplay.pause();
+          this.updateSnapshot({ isPlaying: false });
+        } else if (state === 'PAUSED' || state === 'READY') {
+          avplay.play();
+          this.updateSnapshot({ isPlaying: true, isBuffering: false });
+        }
+      } catch {
+        // ignore AVPlay state race
+      }
+      return;
+    }
     const v = this.video;
     if (!v) return;
     if (v.paused) {
@@ -219,6 +239,19 @@ export class VideoEngine {
   }
 
   seekTo(targetMs: number) {
+    if (this.avplayMode) {
+      const avplay = this.getAvPlay();
+      if (!avplay || !this.snapshot.isVod) return;
+      const clampedMs = clampPlaybackPositionMs(targetMs, this.avplayDurationMs);
+      try {
+        avplay.seekTo(Math.round(clampedMs));
+        this.avplayPositionMs = clampedMs;
+        this.updateSnapshot({ positionMs: clampedMs });
+      } catch {
+        // ignore seek error on non-seekable streams
+      }
+      return;
+    }
     const v = this.video;
     if (!v || !this.snapshot.isVod) return;
     const effectiveDur = this.getEffectiveDurationMs(v);
@@ -497,6 +530,17 @@ export class VideoEngine {
     this.applyAudioProperties(video);
 
     const path = streamUrl.toLowerCase().split('?')[0];
+    const avplay = this.getAvPlay();
+    const shouldUseAvPlay = Boolean(
+      avplay &&
+        (isVod || needsContainerRemux(streamUrl) || path.endsWith('.ts') || path.endsWith('.mp4'))
+    );
+
+    if (shouldUseAvPlay && avplay) {
+      this.loadWithAvPlay(avplay, streamId, streamUrl, isVod, startPositionMs, sessionId);
+      return;
+    }
+
     const shouldProxy = Boolean(
       this.mediaProxyBaseUrl && (forceProxy || needsContainerRemux(streamUrl) || this.audioSyncOffsetMs !== 0)
     );
@@ -531,7 +575,7 @@ export class VideoEngine {
     } else if (path.endsWith('.m3u8') && Hls.isSupported()) {
       const maxBuf = bufferSecondsForPreset(this.bufferPreset);
       const hls = new Hls({
-        enableWorker: true,
+        enableWorker: typeof window === 'undefined' ? true : !window.tizen,
         lowLatencyMode: this.bufferPreset === 'low_latency',
         maxBufferLength: maxBuf,
         maxMaxBufferLength: maxBuf * 2,
@@ -669,6 +713,7 @@ export class VideoEngine {
       });
     } else {
       video.src = streamUrl;
+      video.load();
       if (isVod && startPositionMs > 0) {
         this.pendingSeekSec = startPositionMs / 1000;
       }
@@ -784,9 +829,179 @@ export class VideoEngine {
     };
   }
 
+  private getAvPlay(): {
+    open: (url: string) => void;
+    close: () => void;
+    prepareAsync: (onSuccess: () => void, onError?: (err: unknown) => void) => void;
+    play: () => void;
+    pause: () => void;
+    stop: () => void;
+    seekTo: (ms: number) => void;
+    getState: () => string;
+    getDuration: () => number;
+    setDisplayRect: (x: number, y: number, w: number, h: number) => void;
+    setDisplayMethod: (method: string) => void;
+    setListener: (listener: Record<string, (...args: unknown[]) => void>) => void;
+  } | null {
+    if (typeof window === 'undefined') return null;
+    const w = window as unknown as { webapis?: { avplay?: unknown } };
+    return (w.webapis?.avplay as ReturnType<VideoEngine['getAvPlay']>) || null;
+  }
+
+  private loadWithAvPlay(
+    avplay: NonNullable<ReturnType<VideoEngine['getAvPlay']>>,
+    streamId: string,
+    streamUrl: string,
+    isVod: boolean,
+    startPositionMs: number,
+    sessionId: number
+  ) {
+    this.avplayMode = true;
+    this.avplayPositionMs = startPositionMs;
+    this.avplayDurationMs = 0;
+    if (typeof document !== 'undefined') {
+      document.documentElement.setAttribute('data-avplay-active', 'true');
+    }
+
+    try {
+      try {
+        avplay.stop();
+      } catch {
+        // ignore if idle
+      }
+      try {
+        avplay.close();
+      } catch {
+        // ignore if closed
+      }
+
+      avplay.open(streamUrl);
+      const w = window.innerWidth || 1920;
+      const h = window.innerHeight || 1080;
+      avplay.setDisplayRect(0, 0, w, h);
+      try {
+        avplay.setDisplayMethod('PLAYER_DISPLAY_MODE_LETTER_BOX');
+      } catch {
+        // optional on some firmware
+      }
+
+      avplay.setListener({
+        onbufferingstart: () => {
+          if (sessionId !== this.streamSessionId) return;
+          this.updateSnapshot({ isBuffering: true });
+        },
+        onbufferingcomplete: () => {
+          if (sessionId !== this.streamSessionId) return;
+          this.updateSnapshot({ isBuffering: false });
+        },
+        oncurrentplaytime: (currentTime: unknown) => {
+          if (sessionId !== this.streamSessionId) return;
+          const ms = Number(currentTime) || 0;
+          this.avplayPositionMs = ms;
+          const now = Date.now();
+          if (now - this.lastTimeUpdateEmit >= 250) {
+            this.lastTimeUpdateEmit = now;
+            this.updateSnapshot({ positionMs: ms, durationMs: this.avplayDurationMs, isPlaying: true, isBuffering: false });
+          }
+        },
+        onstreamcompleted: () => {
+          if (sessionId !== this.streamSessionId) return;
+          this.updateSnapshot({ isPlaying: false, isBuffering: false });
+        },
+        onerror: (errType: unknown) => {
+          if (sessionId !== this.streamSessionId) return;
+          this.updateSnapshot({
+            isPlaying: false,
+            isBuffering: false,
+            errorMessage: `Samsung AVPlay error (${String(errType)})`
+          });
+        }
+      });
+
+      avplay.prepareAsync(
+        () => {
+          if (sessionId !== this.streamSessionId) return;
+          try {
+            const dur = Number(avplay.getDuration()) || 0;
+            this.avplayDurationMs = dur;
+            if (isVod && startPositionMs > 0) {
+              avplay.seekTo(Math.round(startPositionMs));
+            }
+            avplay.play();
+            this.updateSnapshot({
+              isPlaying: true,
+              isBuffering: false,
+              durationMs: dur,
+              errorMessage: null,
+              streamInfo: {
+                ...this.snapshot.streamInfo,
+                decoder: 'Samsung AVPlay (Hardware)',
+                isBuffering: false,
+                errorMessage: null
+              }
+            });
+          } catch (err) {
+            this.updateSnapshot({
+              isPlaying: false,
+              isBuffering: false,
+              errorMessage: err instanceof Error ? err.message : 'AVPlay start failed'
+            });
+          }
+        },
+        (err) => {
+          if (sessionId !== this.streamSessionId) return;
+          this.updateSnapshot({
+            isPlaying: false,
+            isBuffering: false,
+            errorMessage: `Cannot open movie stream (${String(err)})`
+          });
+        }
+      );
+
+      if (isVod) {
+        this.vodPoller = window.setInterval(() => {
+          if (this.avplayPositionMs > 0) {
+            this.onVodProgress?.(streamId, this.avplayPositionMs, this.avplayDurationMs);
+          }
+        }, 5000);
+      }
+    } catch (err) {
+      this.avplayMode = false;
+      if (typeof document !== 'undefined') {
+        document.documentElement.removeAttribute('data-avplay-active');
+      }
+      this.updateSnapshot({
+        isPlaying: false,
+        isBuffering: false,
+        errorMessage: err instanceof Error ? err.message : 'AVPlay initialization failed'
+      });
+    }
+  }
+
   private teardownEngines() {
     const wasProxy = this.proxyMode;
     this.proxyMode = false;
+    if (this.avplayMode) {
+      this.avplayMode = false;
+      this.avplayPositionMs = 0;
+      this.avplayDurationMs = 0;
+      if (typeof document !== 'undefined') {
+        document.documentElement.removeAttribute('data-avplay-active');
+      }
+      const avplay = this.getAvPlay();
+      if (avplay) {
+        try {
+          avplay.stop();
+        } catch {
+          // ignore
+        }
+        try {
+          avplay.close();
+        } catch {
+          // ignore
+        }
+      }
+    }
     this.proxyStartOffsetSec = 0;
     this.pendingSeekSec = null;
     if (this.silentAudioTimer !== null) {

@@ -243,3 +243,11 @@ html[data-tv-mode='true'] .lumina-input {
   font-size: 18px;
   padding: 14px 16px;
 }
+
+/* Transparent video layer when Samsung Tizen native AVPlay hardware decoder is active */
+html[data-avplay-active='true'],
+html[data-avplay-active='true'] body,
+html[data-avplay-active='true'] #root,
+html[data-avplay-active='true'] video {
+  background: transparent !important;
+}

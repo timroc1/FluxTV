@@ -186,10 +186,10 @@ export const OnboardingScreen: React.FC<Props> = ({
                   gap: 8
                 }}
               >
-                <div style={{ fontSize: 14, fontWeight: 700, color: '#38BDF8' }}>Samsung Remote Controls</div>
+                <div style={{ fontSize: 14, fontWeight: 700, color: '#38BDF8' }}>Samsung Remote Mouse Mode</div>
                 <div style={{ fontSize: 14, color: '#CBD5E1', lineHeight: 1.5 }}>
-                  • <strong>D-Pad Arrows:</strong> Move between buttons, channels &amp; menus<br />
-                  • <strong>OK / Enter:</strong> Select or play fullscreen<br />
+                  • <strong>D-Pad Arrows:</strong> Move the glowing mouse cursor (hold to glide faster)<br />
+                  • <strong>OK / Enter:</strong> Click anything under the cursor tip<br />
                   • <strong>Back:</strong> Return to Home or TV Guide<br />
                   • <strong>Tip:</strong> Use the <strong>Samsung SmartThings</strong> phone app keyboard to paste long M3U or Xtream URLs easily.
                 </div>
