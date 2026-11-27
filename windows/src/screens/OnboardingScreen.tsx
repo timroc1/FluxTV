@@ -75,8 +75,8 @@ export const OnboardingScreen: React.FC<Props> = ({
       };
     }
 
-    // Samsung TV / Web mode: generate QR code pointing to GitHub Pages mobile pairing form + poll ntfy relay
-    const pairUrl = `https://timroc1.github.io/FluxTV/pair.html?code=${pairingCode}`;
+    // Samsung TV / Web mode: generate QR code pointing to live mobile pairing form + poll ntfy relay
+    const pairUrl = `https://raw.githack.com/timroc1/FluxTV/main/docs/pair.html?code=${pairingCode}`;
     setServerUrlText(pairUrl);
     QRCode.toDataURL(pairUrl, {
       width: 360,
