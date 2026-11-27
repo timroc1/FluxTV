@@ -12,14 +12,13 @@ const tizenDir = path.join(repoRoot, 'tizen');
 const stageDir = path.join(tizenDir, 'dist');
 const outWgt = path.join(repoRoot, 'FluxTV-SamsungTV.wgt');
 
-const jsBundlePath = path.join(stageDir, 'assets', 'fluxtv-tizen.js');
+const jsBundlePath = path.join(stageDir, 'fluxtv-tizen.js');
 if (!fs.existsSync(jsBundlePath)) {
-  console.error('Error: tizen/dist/assets/fluxtv-tizen.js not found. Run Vite with vite.tizen.config.ts first.');
+  console.error('Error: tizen/dist/fluxtv-tizen.js not found. Run Vite with vite.tizen.config.ts first.');
   process.exit(1);
 }
 
-// 0. Guarantee 100% Chrome 56 / Tizen 4.0+ JS syntax across all bundled dependencies
-//    (eliminates any residual optional chaining `?.` or nullish coalescing `??` from pre-minified deps)
+// 0. Guarantee Chrome 56 / Tizen 4.0+ JS syntax across all bundled dependencies
 const rawJs = fs.readFileSync(jsBundlePath, 'utf8');
 const transpiled = transformSync(rawJs, {
   loader: 'js',
@@ -29,16 +28,15 @@ const transpiled = transformSync(rawJs, {
 });
 fs.writeFileSync(jsBundlePath, transpiled.code, 'utf8');
 
-// Find emitted CSS filename
-const assetsDir = path.join(stageDir, 'assets');
-const cssFile = fs.readdirSync(assetsDir).find((f) => f.endsWith('.css'));
+// Find emitted CSS filename in root
+const cssFile = fs.readdirSync(stageDir).find((f) => f.endsWith('.css'));
 
-// 1. Copy Tizen config.xml and icon.png into tizen/dist
+// 1. Copy Tizen config.xml and icon.png into tizen/dist root
 fs.copyFileSync(path.join(tizenDir, 'config.xml'), path.join(stageDir, 'config.xml'));
 fs.copyFileSync(path.join(winRoot, 'build', 'icon.png'), path.join(stageDir, 'icon.png'));
 
-// 2. Write a Tizen-native index.html with Chrome 56+ polyfills, visible boot splash, and error display
-const cssTag = cssFile ? `    <link rel="stylesheet" href="./assets/${cssFile}" />\n` : '';
+// 2. Write a flat Tizen-native index.html (all files in root — zero subdirectories!)
+const cssTag = cssFile ? `    <link rel="stylesheet" href="./${cssFile}" />\n` : '';
 const tizenHtml = `<!doctype html>
 <html lang="en">
   <head>
@@ -47,7 +45,7 @@ const tizenHtml = `<!doctype html>
     <title>FluxTV</title>
 ${cssTag}    <script type="text/javascript" src="$WEBAPIS/webapis/webapis.js"></script>
     <script type="text/javascript">
-      // Polyfills for Samsung Tizen 4.0 - 6.5 (Chrome 56 - 85)
+      // Polyfills for Samsung Tizen 4.0 - 7.0
       if (typeof globalThis === 'undefined') { window.globalThis = window; }
       if (typeof window.queueMicrotask !== 'function') {
         window.queueMicrotask = function (cb) {
@@ -130,34 +128,29 @@ ${cssTag}    <script type="text/javascript" src="$WEBAPIS/webapis/webapis.js"></
     </div>
     <script
       type="text/javascript"
-      src="./assets/fluxtv-tizen.js"
-      onerror="showFluxBootError('Failed to load ./assets/fluxtv-tizen.js')"
+      src="./fluxtv-tizen.js"
+      onerror="showFluxBootError('Failed to load ./fluxtv-tizen.js')"
     ></script>
   </body>
 </html>
 `;
 fs.writeFileSync(path.join(stageDir, 'index.html'), tizenHtml, 'utf8');
 
-// 3. Package tizen/dist/* into FluxTV-SamsungTV.wgt with clean POSIX forward-slash paths
+// 3. Package flat root files into FluxTV-SamsungTV.wgt with standard POSIX ZIP paths
 if (fs.existsSync(outWgt)) fs.rmSync(outWgt, { force: true });
-
-const tempZip = path.join(tizenDir, 'FluxTV-SamsungTV.zip');
-if (fs.existsSync(tempZip)) fs.rmSync(tempZip, { force: true });
 
 if (process.platform === 'win32') {
   execFileSync(
-    'powershell',
+    'python',
     [
-      '-NoProfile',
-      '-Command',
-      `Compress-Archive -Path '${stageDir}\\*' -DestinationPath '${tempZip}' -CompressionLevel Optimal -Force`
+      '-c',
+      `import os, zipfile; stage = r'${stageDir}'; out = r'${outWgt}'; z = zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED); [z.write(os.path.join(r, f), os.path.relpath(os.path.join(r, f), stage).replace('\\\\', '/')) for r, _, fs in os.walk(stage) for f in fs]; z.close()`
     ],
     { stdio: 'inherit' }
   );
 } else {
-  execFileSync('zip', ['-r', tempZip, '.'], { cwd: stageDir, stdio: 'inherit' });
+  execFileSync('zip', ['-r', outWgt, '.'], { cwd: stageDir, stdio: 'inherit' });
 }
 
-fs.renameSync(tempZip, outWgt);
 const stat = fs.statSync(outWgt);
 console.log(`Built Samsung Tizen TV package: ${outWgt} (${(stat.size / (1024 * 1024)).toFixed(2)} MB)`);
