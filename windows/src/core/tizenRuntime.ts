@@ -16,8 +16,59 @@ declare global {
   }
 }
 
+export type TvNavMode = 'mouse' | 'directional';
+export type TvMouseSpeed = 'normal' | 'fast' | 'turbo';
+
 const PREFS_STORAGE_KEY = 'fluxtv_tizen_prefs_v1';
 const CATALOG_STORAGE_KEY = 'fluxtv_tizen_catalog_v1';
+const NAV_MODE_KEY = 'fluxtv_tv_nav_mode_v1';
+const MOUSE_SPEED_KEY = 'fluxtv_tv_mouse_speed_v1';
+
+let activeNavMode: TvNavMode = 'mouse';
+let activeMouseSpeed: TvMouseSpeed = 'fast';
+let applyModeSideEffects: (() => void) | null = null;
+const navListeners = new Set<() => void>();
+
+export function getTvNavMode(): TvNavMode {
+  return activeNavMode;
+}
+
+export function setTvNavMode(mode: TvNavMode): void {
+  activeNavMode = mode;
+  try {
+    window.localStorage.setItem(NAV_MODE_KEY, mode);
+  } catch {
+    // ignore
+  }
+  applyModeSideEffects?.();
+  for (const l of navListeners) l();
+}
+
+export function getTvMouseSpeed(): TvMouseSpeed {
+  return activeMouseSpeed;
+}
+
+export function setTvMouseSpeed(speed: TvMouseSpeed): void {
+  activeMouseSpeed = speed;
+  try {
+    window.localStorage.setItem(MOUSE_SPEED_KEY, speed);
+  } catch {
+    // ignore
+  }
+  for (const l of navListeners) l();
+}
+
+export function subscribeTvRemoteSettings(listener: () => void): () => void {
+  navListeners.add(listener);
+  return () => navListeners.delete(listener);
+}
+
+export function mouseStepForSpeed(speed: TvMouseSpeed, streak: number): number {
+  const clamped = Math.max(0, Math.min(14, streak));
+  if (speed === 'turbo') return Math.round(42 + clamped * 4.2);
+  if (speed === 'fast') return Math.round(28 + clamped * 3.0);
+  return Math.round(18 + clamped * 2.0);
+}
 
 export function isTizenTv(): boolean {
   return (
@@ -83,6 +134,17 @@ function safeWriteJson(key: string, value: unknown): boolean {
 export function installTizenBridgeIfNeeded(): void {
   if (typeof window === 'undefined' || window.luminaBridge?.isElectron) return;
 
+  try {
+    const savedMode = window.localStorage.getItem(NAV_MODE_KEY);
+    if (savedMode === 'mouse' || savedMode === 'directional') activeNavMode = savedMode;
+    const savedSpeed = window.localStorage.getItem(MOUSE_SPEED_KEY);
+    if (savedSpeed === 'normal' || savedSpeed === 'fast' || savedSpeed === 'turbo') {
+      activeMouseSpeed = savedSpeed;
+    }
+  } catch {
+    // ignore
+  }
+
   document.documentElement.setAttribute('data-tv-mode', 'true');
 
   window.luminaBridge = {
@@ -132,7 +194,7 @@ export function installTizenBridgeIfNeeded(): void {
       });
     },
     startOnboardingServer: async () => {
-      throw new Error('QR server is desktop-only; use remote entry on Samsung TV.');
+      throw new Error('QR server is desktop-only; use mobile pairing QR on Samsung TV.');
     },
     stopOnboardingServer: async () => true,
     onOnboardingSubmission: () => () => {},
@@ -162,12 +224,29 @@ function findScrollableAncestor(el: HTMLElement | null): HTMLElement | null {
   return null;
 }
 
+function getFocusableElements(): HTMLElement[] {
+  const nodes = document.querySelectorAll<HTMLElement>(
+    'button:not([disabled]), [role="button"], [tabindex="0"], input:not([disabled]), select:not([disabled]), .lumina-focusable'
+  );
+  const seen = new Set<HTMLElement>();
+  const visible: HTMLElement[] = [];
+  for (let i = 0; i < nodes.length; i++) {
+    const el = nodes[i];
+    if (seen.has(el)) continue;
+    const rect = el.getBoundingClientRect();
+    if (rect.width > 4 && rect.height > 4) {
+      seen.add(el);
+      visible.push(el);
+    }
+  }
+  return visible;
+}
+
 /**
- * Virtual Mouse Mode for Samsung Tizen TV remote:
- * - Arrow keys move a sleek glowing on-screen pointer with smooth acceleration
- * - Hovering over buttons/left rail triggers real hover & focus visuals
- * - Moving near top/bottom edge of scrollable areas auto-scrolls smoothly
- * - OK / Enter clicks the element directly under the pointer tip
+ * Dual-mode Samsung Tizen TV remote controller:
+ * - Mouse Mode (default): glowing cursor with Normal / Fast / Turbo speed & edge auto-scroll
+ * - Directional Mode: spatial D-Pad focus navigation across buttons/cards/inputs
+ * - Switch anytime in Settings OR press the Blue button (406) on Samsung remote
  */
 export function initTizenRemoteNavigation(): void {
   if (typeof window === 'undefined' || window.luminaBridge?.isElectron) return;
@@ -198,12 +277,12 @@ export function initTizenRemoteNavigation(): void {
   let cursorY = Math.round(window.innerHeight * 0.45);
   let hoveredEl: HTMLElement | null = null;
   let hoveredFocusable: HTMLElement | null = null;
+  let currentDpadEl: HTMLElement | null = null;
   let lastDir: string | null = null;
   let lastMoveTime = 0;
   let streak = 0;
   let hideTimer: number | null = null;
 
-  // Create visible glowing TV mouse pointer
   const cursor = document.createElement('div');
   cursor.id = 'flux-tv-cursor';
   cursor.innerHTML = `<svg width="32" height="32" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -230,13 +309,111 @@ export function initTizenRemoteNavigation(): void {
   if (document.body) mountCursor();
   else window.addEventListener('DOMContentLoaded', mountCursor);
 
+  const setDpadFocus = (el: HTMLElement | null) => {
+    if (currentDpadEl && currentDpadEl !== el) {
+      currentDpadEl.classList.remove('is-focused');
+    }
+    currentDpadEl = el;
+    if (!el) return;
+    el.classList.add('is-focused');
+    try {
+      el.focus({ preventScroll: true });
+    } catch {
+      el.focus();
+    }
+    try {
+      el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+    } catch {
+      el.scrollIntoView(false);
+    }
+  };
+
+  const ensureDpadFocus = () => {
+    if (activeNavMode !== 'directional') return;
+    const candidates = getFocusableElements();
+    if (!candidates.length) return;
+    if (currentDpadEl && document.contains(currentDpadEl) && candidates.includes(currentDpadEl)) return;
+    const preferred = document.querySelector<HTMLElement>('[data-tv-autofocus="true"]');
+    setDpadFocus(preferred && candidates.includes(preferred) ? preferred : candidates[0]);
+  };
+
+  const moveDpadFocus = (direction: 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight') => {
+    const candidates = getFocusableElements();
+    if (!candidates.length) return;
+    const active = (document.activeElement as HTMLElement | null) || currentDpadEl;
+    if (!active || !candidates.includes(active)) {
+      setDpadFocus(candidates[0]);
+      return;
+    }
+    const from = active.getBoundingClientRect();
+    const fx = from.left + from.width / 2;
+    const fy = from.top + from.height / 2;
+    let best: HTMLElement | null = null;
+    let bestScore = Number.POSITIVE_INFINITY;
+
+    for (let i = 0; i < candidates.length; i++) {
+      const el = candidates[i];
+      if (el === active) continue;
+      const r = el.getBoundingClientRect();
+      const dx = r.left + r.width / 2 - fx;
+      const dy = r.top + r.height / 2 - fy;
+      let primary = 0;
+      let secondary = 0;
+      if (direction === 'ArrowRight') {
+        if (dx <= 8) continue;
+        primary = dx;
+        secondary = Math.abs(dy);
+      } else if (direction === 'ArrowLeft') {
+        if (dx >= -8) continue;
+        primary = -dx;
+        secondary = Math.abs(dy);
+      } else if (direction === 'ArrowDown') {
+        if (dy <= 8) continue;
+        primary = dy;
+        secondary = Math.abs(dx);
+      } else {
+        if (dy >= -8) continue;
+        primary = -dy;
+        secondary = Math.abs(dx);
+      }
+      const score = primary + secondary * 2.2;
+      if (score < bestScore) {
+        bestScore = score;
+        best = el;
+      }
+    }
+    if (best) setDpadFocus(best);
+  };
+
   const wakeCursor = () => {
+    if (activeNavMode !== 'mouse') {
+      cursor.style.display = 'none';
+      return;
+    }
     mountCursor();
+    cursor.style.display = 'block';
     cursor.style.opacity = '1';
     if (hideTimer !== null) window.clearTimeout(hideTimer);
     hideTimer = window.setTimeout(() => {
       cursor.style.opacity = '0.25';
     }, 6000);
+  };
+
+  applyModeSideEffects = () => {
+    if (activeNavMode === 'mouse') {
+      if (currentDpadEl) {
+        currentDpadEl.classList.remove('is-focused');
+        currentDpadEl = null;
+      }
+      wakeCursor();
+    } else {
+      cursor.style.display = 'none';
+      if (hoveredFocusable) {
+        hoveredFocusable.classList.remove('is-focused');
+        hoveredFocusable = null;
+      }
+      ensureDpadFocus();
+    }
   };
 
   const updateHoverAtCursor = () => {
@@ -274,8 +451,7 @@ export function initTizenRemoteNavigation(): void {
     lastDir = dir;
     lastMoveTime = now;
 
-    // Smooth acceleration: 18px precise tap -> up to 44px fast glide when holding arrow
-    const step = Math.round(18 + streak * 2.1);
+    const step = mouseStepForSpeed(activeMouseSpeed, streak);
 
     if (dir === 'ArrowLeft') cursorX = Math.max(4, cursorX - step);
     if (dir === 'ArrowRight') cursorX = Math.min(window.innerWidth - 8, cursorX + step);
@@ -286,14 +462,13 @@ export function initTizenRemoteNavigation(): void {
     wakeCursor();
     updateHoverAtCursor();
 
-    // Auto-scroll scrollable panels when cursor nears top or bottom edge
     const scroller = findScrollableAncestor(hoveredEl);
     if (scroller) {
       const rect = scroller.getBoundingClientRect();
       if (dir === 'ArrowDown' && cursorY > rect.bottom - 90) {
-        scroller.scrollTop += Math.max(45, step * 2);
+        scroller.scrollTop += Math.max(55, step * 2);
       } else if (dir === 'ArrowUp' && cursorY < rect.top + 90) {
-        scroller.scrollTop -= Math.max(45, step * 2);
+        scroller.scrollTop -= Math.max(55, step * 2);
       }
     }
   };
@@ -303,7 +478,6 @@ export function initTizenRemoteNavigation(): void {
     const el = document.elementFromPoint(cursorX, cursorY) as HTMLElement | null;
     if (!el) return;
 
-    // Brief visual click pulse
     cursor.style.transform = `translate3d(${cursorX}px, ${cursorY}px, 0) scale(0.84)`;
     window.setTimeout(() => {
       cursor.style.transform = `translate3d(${cursorX}px, ${cursorY}px, 0)`;
@@ -330,6 +504,13 @@ export function initTizenRemoteNavigation(): void {
   window.addEventListener(
     'keydown',
     (e: KeyboardEvent) => {
+      // Samsung Blue color button (406) toggles Mouse <-> Directional mode anytime
+      if (e.keyCode === 406) {
+        e.preventDefault();
+        setTvNavMode(activeNavMode === 'mouse' ? 'directional' : 'mouse');
+        return;
+      }
+
       const mapped = mapTizenKeyCode(e.keyCode);
       if (mapped === 'TizenExit') {
         e.preventDefault();
@@ -349,26 +530,39 @@ export function initTizenRemoteNavigation(): void {
 
       const dir = mapDirectionFromEvent(e.key, e.keyCode);
       if (dir) {
+        const active = document.activeElement as HTMLElement | null;
+        const isTextInput = active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA');
+        if (activeNavMode === 'directional') {
+          if (isTextInput && (dir === 'ArrowLeft' || dir === 'ArrowRight')) return;
+          e.preventDefault();
+          e.stopPropagation();
+          moveDpadFocus(dir);
+          return;
+        }
         e.preventDefault();
         e.stopPropagation();
         moveCursor(dir);
         return;
       }
 
-      // OK / Enter clicks wherever the virtual mouse pointer is resting
       if (e.keyCode === 13 || e.key === 'Enter') {
         const active = document.activeElement as HTMLElement | null;
         if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')) {
-          // Pressing OK on Samsung's on-screen keyboard finishes typing; blur so cursor resumes
           return;
         }
         e.preventDefault();
         e.stopPropagation();
-        clickAtCursor();
+        if (activeNavMode === 'directional') {
+          const target = active && active !== document.body ? active : currentDpadEl;
+          if (target) target.click();
+          else ensureDpadFocus();
+        } else {
+          clickAtCursor();
+        }
       }
     },
     true
   );
 
-  wakeCursor();
+  applyModeSideEffects();
 }

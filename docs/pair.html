@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>FluxTV TV Pairing</title>
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top, #172038, #0B0D12 70%);
+      color: #F8FAFC;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .card {
+      width: 100%;
+      max-width: 440px;
+      background: rgba(20, 24, 34, 0.92);
+      border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 18px;
+      padding: 24px;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.55);
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 26px;
+      background: linear-gradient(90deg, #38BDF8, #C084FC);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    p { margin: 0 0 18px; color: #94A3B8; font-size: 14px; }
+    .code-pill {
+      display: inline-block;
+      margin-bottom: 14px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(56,189,248,0.16);
+      border: 1px solid rgba(56,189,248,0.45);
+      color: #38BDF8;
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: 0.08em;
+    }
+    .tabs { display: flex; gap: 10px; margin-bottom: 18px; }
+    .tab {
+      flex: 1;
+      padding: 11px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.14);
+      background: #141822;
+      color: #CBD5E1;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab.active { background: #3B82F6; color: #FFF; border-color: #3B82F6; }
+    label { display: block; font-size: 12px; color: #94A3B8; margin: 12px 0 6px; font-weight: 600; }
+    input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.16);
+      background: #0B0D12;
+      color: #F8FAFC;
+      font-size: 15px;
+    }
+    button.submit {
+      width: 100%;
+      margin-top: 20px;
+      padding: 14px;
+      border-radius: 12px;
+      border: none;
+      background: linear-gradient(90deg, #3B82F6, #6366F1);
+      color: #FFF;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .status { margin-top: 14px; font-size: 14px; font-weight: 600; min-height: 20px; }
+    .ok { color: #22C55E; }
+    .err { color: #EF4444; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>FluxTV</h1>
+    <p>Send your IPTV playlist straight to your Samsung TV.</p>
+    <div id="codeBadge" class="code-pill" style="display:none"></div>
+
+    <div id="manualCodeBox" style="display:none">
+      <label>TV Pairing Code</label>
+      <input id="codeInput" placeholder="Enter 6-character code from TV" />
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" id="tabM3u" onclick="setMode('m3u')">M3U URL</button>
+      <button class="tab" id="tabXtream" onclick="setMode('xtream')">Xtream Codes</button>
+    </div>
+
+    <label>Playlist Name</label>
+    <input id="name" placeholder="Living Room TV" value="Living Room TV" />
+
+    <div id="m3uFields">
+      <label>M3U / M3U8 URL</label>
+      <input id="m3uUrl" type="url" placeholder="https://provider.example/playlist.m3u8" />
+      <label>XMLTV EPG URL (Optional)</label>
+      <input id="epgUrl" type="url" placeholder="https://provider.example/epg.xml.gz" />
+    </div>
+
+    <div id="xtreamFields" style="display:none">
+      <label>Server URL</label>
+      <input id="serverUrl" type="url" placeholder="http://server.example:8080" />
+      <label>Username</label>
+      <input id="username" placeholder="username" />
+      <label>Password</label>
+      <input id="password" type="password" placeholder="password" />
+    </div>
+
+    <button class="submit" onclick="send()">Send to FluxTV</button>
+    <div id="status" class="status"></div>
+  </div>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const urlCode = (params.get('code') || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (urlCode) {
+      const badge = document.getElementById('codeBadge');
+      badge.textContent = 'TV CODE: ' + urlCode;
+      badge.style.display = 'inline-block';
+    } else {
+      document.getElementById('manualCodeBox').style.display = 'block';
+    }
+
+    let mode = 'm3u';
+    function setMode(m) {
+      mode = m;
+      document.getElementById('tabM3u').classList.toggle('active', m === 'm3u');
+      document.getElementById('tabXtream').classList.toggle('active', m === 'xtream');
+      document.getElementById('m3uFields').style.display = m === 'm3u' ? 'block' : 'none';
+      document.getElementById('xtreamFields').style.display = m === 'xtream' ? 'block' : 'none';
+    }
+
+    async function send() {
+      const status = document.getElementById('status');
+      const code = urlCode || (document.getElementById('codeInput').value || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (!code) {
+        status.textContent = 'Missing TV pairing code.';
+        status.className = 'status err';
+        return;
+      }
+
+      const payload = {
+        mode,
+        name: document.getElementById('name').value.trim() || 'My IPTV Playlist',
+        m3uUrl: document.getElementById('m3uUrl').value.trim(),
+        epgUrl: document.getElementById('epgUrl').value.trim(),
+        serverUrl: document.getElementById('serverUrl').value.trim(),
+        username: document.getElementById('username').value.trim(),
+        password: document.getElementById('password').value
+      };
+
+      if (mode === 'm3u' && !payload.m3uUrl) {
+        status.textContent = 'Please enter an M3U URL.';
+        status.className = 'status err';
+        return;
+      }
+      if (mode === 'xtream' && (!payload.serverUrl || !payload.username || !payload.password)) {
+        status.textContent = 'Server URL, username, and password are required.';
+        status.className = 'status err';
+        return;
+      }
+
+      status.textContent = 'Sending to FluxTV...';
+      status.className = 'status';
+      try {
+        const res = await fetch('https://ntfy.sh/fluxtv-pair-' + code.toLowerCase(), {
+          method: 'POST',
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error('Relay returned HTTP ' + res.status);
+        status.textContent = 'Sent to FluxTV! Check your TV — importing channels now.';
+        status.className = 'status ok';
+      } catch (err) {
+        status.textContent = 'Failed to send: ' + (err && err.message ? err.message : err);
+        status.className = 'status err';
+      }
+    }
+  </script>
+</body>
+</html>

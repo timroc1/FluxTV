@@ -1,7 +1,16 @@
-import React, { useState } from 'react';
-import { Eye, QrCode, RefreshCw, Sliders, Sparkles, Trash2, Volume2 } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Eye, MousePointer, QrCode, RefreshCw, Sliders, Sparkles, Trash2, Volume2 } from 'lucide-react';
 import { cleanChannelName } from '../core/channelNameCleaner';
 import { menuAudio } from '../core/menuAudio';
+import {
+  getTvMouseSpeed,
+  getTvNavMode,
+  setTvMouseSpeed,
+  setTvNavMode,
+  subscribeTvRemoteSettings,
+  TvMouseSpeed,
+  TvNavMode
+} from '../core/tizenRuntime';
 import {
   BufferSizePreset,
   DecoderMode,
@@ -57,6 +66,17 @@ export const SettingsScreen: React.FC<Props> = ({
   onDeletePlaylist
 }) => {
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const [tvNavMode, setLocalTvNavMode] = useState<TvNavMode>(() => getTvNavMode());
+  const [tvMouseSpeed, setLocalTvMouseSpeed] = useState<TvMouseSpeed>(() => getTvMouseSpeed());
+  const isTvMode = !window.luminaBridge?.isElectron;
+
+  useEffect(() => {
+    return subscribeTvRemoteSettings(() => {
+      setLocalTvNavMode(getTvNavMode());
+      setLocalTvMouseSpeed(getTvMouseSpeed());
+    });
+  }, []);
+
   const sample = cleanChannelName('US| VIP: ESPN 4K UHD HEVC 60fps 5.1', settings.autoCleanChannelNames);
 
   const cycleEpgInterval = () => {
@@ -95,6 +115,83 @@ export const SettingsScreen: React.FC<Props> = ({
             Customize visual presets, channel cleanup, playlists, and playback engine.
           </p>
         </div>
+
+        {/* Samsung TV Remote Mode & Mouse Speed */}
+        {isTvMode && (
+          <div
+            className="lumina-panel"
+            style={{
+              padding: 18,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 14,
+              border: '1px solid rgba(56,189,248,0.35)'
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <MousePointer size={20} color="#38BDF8" />
+              <div>
+                <div style={{ fontSize: 17, fontWeight: 700 }}>Samsung TV Remote Control</div>
+                <div style={{ fontSize: 12, color: '#94A3B8' }}>
+                  Switch between Mouse Pointer and Directional D-Pad anytime (or press the Blue button on your remote).
+                </div>
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              {(
+                [
+                  ['mouse', 'Mouse Pointer Mode', 'Glide a glowing cursor with arrows & click with OK'],
+                  ['directional', 'Directional D-Pad Mode', 'Jump directly between buttons & channel cards']
+                ] as Array<[TvNavMode, string, string]>
+              ).map(([mode, label, desc]) => {
+                const selected = tvNavMode === mode;
+                return (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => setTvNavMode(mode)}
+                    className={`lumina-focusable ${selected ? 'is-selected' : ''}`}
+                    style={{ padding: 14, textAlign: 'left' }}
+                  >
+                    <div style={{ fontSize: 15, fontWeight: 700, color: selected ? '#38BDF8' : '#F8FAFC' }}>
+                      {label}
+                    </div>
+                    <div style={{ fontSize: 12, color: '#94A3B8', marginTop: 4 }}>{desc}</div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {tvNavMode === 'mouse' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <div style={{ fontSize: 14, fontWeight: 600, color: '#CBD5E1' }}>Mouse Pointer Speed</div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>
+                  {(
+                    [
+                      ['normal', 'Normal (Precise)'],
+                      ['fast', 'Fast (Recommended)'],
+                      ['turbo', 'Turbo (Ultra Fast)']
+                    ] as Array<[TvMouseSpeed, string]>
+                  ).map(([speed, label]) => {
+                    const selected = tvMouseSpeed === speed;
+                    return (
+                      <button
+                        key={speed}
+                        type="button"
+                        onClick={() => setTvMouseSpeed(speed)}
+                        className={`lumina-focusable ${selected ? 'is-selected' : ''}`}
+                        style={{ padding: '12px 14px', fontSize: 14, fontWeight: 700 }}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Visual Presets */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
