@@ -84,9 +84,37 @@ jobs:
           name: fluxtv-android
           path: FluxTV-Android.apk
 
+  build-tizen:
+    name: Build Samsung Tizen TV (.wgt)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: windows/package-lock.json
+
+      - name: Install dependencies
+        working-directory: windows
+        run: npm ci
+
+      - name: Build FluxTV-SamsungTV.wgt
+        working-directory: windows
+        run: npm run dist:tizen
+
+      - name: Upload Samsung TV .wgt artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: fluxtv-samsung-tv
+          path: FluxTV-SamsungTV.wgt
+
   publish-release:
     name: Publish GitHub Release
-    needs: [build-windows, build-android]
+    needs: [build-windows, build-android, build-tizen]
     runs-on: ubuntu-latest
     steps:
       - name: Download all artifacts
