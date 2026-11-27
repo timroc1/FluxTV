@@ -1,0 +1,318 @@
+import React, { useEffect, useState } from 'react';
+import { Link2, Play, QrCode, Server, Sparkles } from 'lucide-react';
+import { OnboardingSubmission, RailItem } from '../core/types';
+import { CollapsibleLeftRail } from '../components/CollapsibleLeftRail';
+
+interface Props {
+  showLeftRail: boolean;
+  selectedRailItem: RailItem;
+  onSelectRailItem: (item: RailItem) => void;
+  isSyncing: boolean;
+  statusMessage: string | null;
+  errorMessage: string | null;
+  onLoadDemo: () => void;
+  onAddM3u: (name: string, m3uUrl: string, epgUrl: string) => void;
+  onAddXtream: (name: string, serverUrl: string, username: string, password: string) => void;
+  onRemoteSubmission: (sub: OnboardingSubmission) => void;
+}
+
+export const OnboardingScreen: React.FC<Props> = ({
+  showLeftRail,
+  selectedRailItem,
+  onSelectRailItem,
+  isSyncing,
+  statusMessage,
+  errorMessage,
+  onLoadDemo,
+  onAddM3u,
+  onAddXtream,
+  onRemoteSubmission
+}) => {
+  const [serverUrlText, setServerUrlText] = useState('http://127.0.0.1:8787');
+  const [qrDataUrl, setQrDataUrl] = useState<string>('');
+  const [tab, setTab] = useState<'m3u' | 'xtream'>('m3u');
+
+  const [name, setName] = useState('Living Room PC');
+  const [m3uUrl, setM3uUrl] = useState('');
+  const [epgUrl, setEpgUrl] = useState('');
+  const [xtreamServer, setXtreamServer] = useState('');
+  const [xtreamUser, setXtreamUser] = useState('');
+  const [xtreamPass, setXtreamPass] = useState('');
+
+  useEffect(() => {
+    const bridge = window.luminaBridge;
+    if (!bridge) return;
+
+    let unsub = () => {};
+    bridge
+      .startOnboardingServer()
+      .then((info) => {
+        setServerUrlText(info.url);
+        setQrDataUrl(info.qrDataUrl);
+      })
+      .catch(() => {});
+
+    unsub = bridge.onOnboardingSubmission((payload) => {
+      onRemoteSubmission(payload);
+    });
+
+    return () => {
+      unsub();
+      bridge.stopOnboardingServer().catch(() => {});
+    };
+  }, [onRemoteSubmission]);
+
+  return (
+    <div
+      style={{
+        width: '100%',
+        height: '100%',
+        background: 'radial-gradient(circle at 25% 15%, #141E36, #0B0D12 70%)',
+        padding: 24,
+        display: 'flex',
+        gap: 20
+      }}
+    >
+      {showLeftRail && (
+        <CollapsibleLeftRail selectedItem={selectedRailItem} onSelectItem={onSelectRailItem} />
+      )}
+
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 18, minWidth: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
+          <div>
+            <h1 style={{ margin: 0, fontSize: 30, fontWeight: 800 }}>LuminaTV</h1>
+            <p style={{ margin: '4px 0 0', color: '#94A3B8', fontSize: 15 }}>
+              Zero-friction Windows IPTV setup. Pair with your phone or try the interactive demo.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={onLoadDemo}
+            className="lumina-focusable lumina-primary-btn"
+            style={{
+              padding: '13px 20px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 10,
+              fontSize: 15,
+              fontWeight: 600
+            }}
+          >
+            <Sparkles size={19} />
+            Load Demo Playlist
+          </button>
+        </div>
+
+        {(isSyncing || errorMessage || statusMessage) && (
+          <div
+            style={{
+              padding: '10px 16px',
+              borderRadius: 12,
+              background: errorMessage ? 'rgba(239,68,68,0.18)' : 'rgba(59,130,246,0.18)',
+              border: `1px solid ${errorMessage ? 'rgba(239,68,68,0.55)' : 'rgba(59,130,246,0.55)'}`,
+              fontSize: 14,
+              fontWeight: 500
+            }}
+          >
+            {isSyncing ? 'Syncing channels and TV guide…' : errorMessage || statusMessage}
+          </div>
+        )}
+
+        <div style={{ flex: 1, display: 'grid', gridTemplateColumns: '0.9fr 1.1fr', gap: 20, minHeight: 0 }}>
+          {/* Card 1: Phone QR Setup */}
+          <div
+            className="lumina-panel"
+            style={{ padding: 24, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}
+          >
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
+                <QrCode size={24} color="#3B82F6" />
+                <span style={{ fontSize: 20, fontWeight: 700 }}>1. Add via Phone (QR Code)</span>
+              </div>
+              <p style={{ margin: 0, color: '#94A3B8', fontSize: 14, lineHeight: 1.45 }}>
+                Scan with your phone camera on the same Wi-Fi to paste an M3U URL or Xtream Codes directly to your PC.
+              </p>
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'center', padding: '12px 0' }}>
+              <div
+                style={{
+                  width: 204,
+                  height: 204,
+                  borderRadius: 16,
+                  background: '#FFFFFF',
+                  padding: 10,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}
+              >
+                {qrDataUrl ? (
+                  <img src={qrDataUrl} alt="Onboarding QR" style={{ width: '100%', height: '100%' }} />
+                ) : (
+                  <span style={{ color: '#0B0D12', fontWeight: 700, fontSize: 13 }}>Starting QR Server…</span>
+                )}
+              </div>
+            </div>
+
+            <div
+              style={{
+                borderRadius: 12,
+                background: 'rgba(11,13,18,0.6)',
+                border: '1px solid var(--border-color)',
+                padding: '12px 16px'
+              }}
+            >
+              <div style={{ color: '#94A3B8', fontSize: 12 }}>Or open in any browser on your LAN:</div>
+              <div
+                style={{
+                  color: '#3B82F6',
+                  fontSize: 16,
+                  fontWeight: 700,
+                  fontFamily: 'Consolas, monospace',
+                  marginTop: 2
+                }}
+              >
+                {serverUrlText}
+              </div>
+            </div>
+          </div>
+
+          {/* Card 2: Manual Entry */}
+          <div
+            className="lumina-panel"
+            style={{
+              padding: 24,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 14,
+              overflowY: 'auto'
+            }}
+          >
+            <div style={{ fontSize: 20, fontWeight: 700 }}>2. Manual Entry</div>
+
+            <div style={{ display: 'flex', gap: 10 }}>
+              <button
+                type="button"
+                onClick={() => setTab('m3u')}
+                className={`lumina-focusable ${tab === 'm3u' ? 'is-selected' : ''}`}
+                style={{
+                  padding: '10px 16px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  fontSize: 14,
+                  fontWeight: 600
+                }}
+              >
+                <Link2 size={17} />
+                M3U Playlist
+              </button>
+              <button
+                type="button"
+                onClick={() => setTab('xtream')}
+                className={`lumina-focusable ${tab === 'xtream' ? 'is-selected' : ''}`}
+                style={{
+                  padding: '10px 16px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  fontSize: 14,
+                  fontWeight: 600
+                }}
+              >
+                <Server size={17} />
+                Xtream Codes
+              </button>
+            </div>
+
+            <div>
+              <div style={{ fontSize: 12, color: '#94A3B8', marginBottom: 5 }}>Playlist Name</div>
+              <input className="lumina-input" value={name} onChange={(e) => setName(e.target.value)} />
+            </div>
+
+            {tab === 'm3u' ? (
+              <>
+                <div>
+                  <div style={{ fontSize: 12, color: '#94A3B8', marginBottom: 5 }}>M3U / M3U8 URL</div>
+                  <input
+                    className="lumina-input"
+                    placeholder="https://provider.example/playlist.m3u8"
+                    value={m3uUrl}
+                    onChange={(e) => setM3uUrl(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <div style={{ fontSize: 12, color: '#94A3B8', marginBottom: 5 }}>XMLTV EPG URL (Optional)</div>
+                  <input
+                    className="lumina-input"
+                    placeholder="https://provider.example/epg.xml.gz"
+                    value={epgUrl}
+                    onChange={(e) => setEpgUrl(e.target.value)}
+                  />
+                </div>
+              </>
+            ) : (
+              <>
+                <div>
+                  <div style={{ fontSize: 12, color: '#94A3B8', marginBottom: 5 }}>Server URL</div>
+                  <input
+                    className="lumina-input"
+                    placeholder="http://server.example:8080"
+                    value={xtreamServer}
+                    onChange={(e) => setXtreamServer(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <div style={{ fontSize: 12, color: '#94A3B8', marginBottom: 5 }}>Username</div>
+                  <input
+                    className="lumina-input"
+                    placeholder="username"
+                    value={xtreamUser}
+                    onChange={(e) => setXtreamUser(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <div style={{ fontSize: 12, color: '#94A3B8', marginBottom: 5 }}>Password</div>
+                  <input
+                    className="lumina-input"
+                    type="password"
+                    placeholder="password"
+                    value={xtreamPass}
+                    onChange={(e) => setXtreamPass(e.target.value)}
+                  />
+                </div>
+              </>
+            )}
+
+            <div style={{ marginTop: 'auto', paddingTop: 8 }}>
+              <button
+                type="button"
+                onClick={() =>
+                  tab === 'm3u'
+                    ? onAddM3u(name, m3uUrl, epgUrl)
+                    : onAddXtream(name, xtreamServer, xtreamUser, xtreamPass)
+                }
+                className="lumina-focusable lumina-primary-btn"
+                style={{
+                  width: '100%',
+                  padding: '13px 18px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 8,
+                  fontSize: 15,
+                  fontWeight: 600
+                }}
+              >
+                <Play size={18} />
+                {tab === 'm3u' ? 'Connect M3U Playlist' : 'Connect Xtream Codes'}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};

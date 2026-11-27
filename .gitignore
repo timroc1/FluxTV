@@ -1,0 +1,19 @@
+# Gradle / Android build artifacts (root LuminaTV-Android.apk is tracked)
+.gradle/
+.idea/
+local.properties
+app/build/
+build/
+*.iml
+*.hprof
+captures/
+
+# Windows Electron dependencies & build output
+windows/node_modules/
+windows/dist/
+windows/.vite/
+
+# OS / Logs
+.DS_Store
+Thumbs.db
+*.log
