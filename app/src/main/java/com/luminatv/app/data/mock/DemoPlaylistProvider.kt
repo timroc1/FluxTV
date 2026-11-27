@@ -30,10 +30,14 @@ object DemoPlaylistProvider {
 
     fun buildDemoBundle(nowMs: Long = System.currentTimeMillis()): DemoBundle {
         val channels = listOf(
-            Channel("ch_espn", DEMO_PLAYLIST_ID, 101, "US| VIP: ESPN 4K UHD HEVC 60fps 5.1", "Sports", STREAM_BIG_BUCK_BUNNY, isFavorite = true),
-            Channel("ch_f1", DEMO_PLAYLIST_ID, 102, "[UK] Sky Sports F1 4K HDR 50fps", "Sports", STREAM_TEARS_OF_STEEL, isFavorite = true),
-            Channel("ch_nba", DEMO_PLAYLIST_ID, 103, "US| NBA TV FHD 60fps", "Sports", STREAM_ANGEL_ONE),
-            Channel("ch_dazn", DEMO_PLAYLIST_ID, 104, "RAW: DAZN Combat HD", "Sports", STREAM_APPLE_BIPBOP),
+            Channel("ch_nba", DEMO_PLAYLIST_ID, 101, "US| VIP: NBA TV 4K UHD 60fps", "NBA Live", STREAM_ANGEL_ONE, isFavorite = true),
+            Channel("ch_nba_lp1", DEMO_PLAYLIST_ID, 102, "US| NBA League Pass 1: Lakers vs Celtics FHD 60fps", "NBA Live", STREAM_BIG_BUCK_BUNNY, isFavorite = true),
+            Channel("ch_espn", DEMO_PLAYLIST_ID, 103, "US| VIP: ESPN NBA Live 4K UHD HEVC 60fps 5.1", "NBA Live", STREAM_BIG_BUCK_BUNNY, isFavorite = true),
+            Channel("ch_tnt_nba", DEMO_PLAYLIST_ID, 104, "US| TNT NBA Tip-Off FHD 60fps 5.1", "NBA Live", STREAM_TEARS_OF_STEEL, isFavorite = true),
+            Channel("ch_nba_lp2", DEMO_PLAYLIST_ID, 105, "US| NBA League Pass 2: Warriors vs Nuggets FHD 60fps", "NBA Live", STREAM_APPLE_BIPBOP),
+            Channel("ch_abc_nba", DEMO_PLAYLIST_ID, 106, "US| ABC NBA Primetime FHD 60fps", "NBA Live", STREAM_ANGEL_ONE),
+            Channel("ch_f1", DEMO_PLAYLIST_ID, 107, "[UK] Sky Sports F1 4K HDR 50fps", "Sports", STREAM_TEARS_OF_STEEL, isFavorite = true),
+            Channel("ch_dazn", DEMO_PLAYLIST_ID, 108, "RAW: DAZN Combat HD", "Sports", STREAM_APPLE_BIPBOP),
 
             Channel("ch_skynews", DEMO_PLAYLIST_ID, 201, "[UK] Sky News FHD", "News", STREAM_APPLE_BIPBOP, isFavorite = true),
             Channel("ch_bbc", DEMO_PLAYLIST_ID, 202, "UK: BBC World News HD", "News", STREAM_BIG_BUCK_BUNNY),
@@ -86,6 +90,12 @@ object DemoPlaylistProvider {
         }
         val anchorStart = cal.timeInMillis - 60 * 60_000L // 1 hour before current half-hour slot
         val slotTemplates = mapOf(
+            "NBA Live" to listOf(
+                "NBA Tip-Off Live Studio" to "Pre-game matchups, injury reports, and starting five breakdowns.",
+                "NBA Primetime Live Game" to "Live hardwood action in crisp 60fps with courtside commentary.",
+                "NBA GameTime & Post-Game" to "Instant highlights, box score analysis, and locker room interviews.",
+                "Inside the NBA Live" to "Hall of Fame analysts break down tonight's biggest dunks and clutch plays."
+            ),
             "Sports" to listOf(
                 "Pre-Game Tactical Breakdown" to "Studio analysts preview matchups, lineups, and key tactical battles.",
                 "Championship Live Matchday" to "Live stadium broadcast with multi-angle 4K telemetry and commentary.",

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link2, Play, QrCode, Server, Sparkles } from 'lucide-react';
 import { OnboardingSubmission, RailItem } from '../core/types';
 import { CollapsibleLeftRail } from '../components/CollapsibleLeftRail';
+import fluxLogo from '../assets/logo.png';
 
 interface Props {
   showLeftRail: boolean;
@@ -79,11 +80,24 @@ export const OnboardingScreen: React.FC<Props> = ({
 
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 18, minWidth: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
-          <div>
-            <h1 style={{ margin: 0, fontSize: 30, fontWeight: 800 }}>LuminaTV</h1>
-            <p style={{ margin: '4px 0 0', color: '#94A3B8', fontSize: 15 }}>
-              Zero-friction Windows IPTV setup. Pair with your phone or try the interactive demo.
-            </p>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+            <img
+              src={fluxLogo}
+              alt="FluxTV"
+              style={{
+                width: 52,
+                height: 52,
+                borderRadius: 12,
+                objectFit: 'cover',
+                border: '1px solid rgba(56, 189, 248, 0.35)'
+              }}
+            />
+            <div>
+              <h1 style={{ margin: 0, fontSize: 30, fontWeight: 800, letterSpacing: '0.03em', background: 'linear-gradient(90deg, #38BDF8, #C084FC)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>FluxTV</h1>
+              <p style={{ margin: '4px 0 0', color: '#94A3B8', fontSize: 15 }}>
+                Zero-friction Windows IPTV setup. Pair with your phone or try the interactive demo.
+              </p>
+            </div>
           </div>
 
           <button

@@ -123,10 +123,14 @@ export function buildDemoBundle(nowMs = Date.now()): {
   });
 
   const channels: Channel[] = [
-    ch('ch_espn', 101, 'US| VIP: ESPN 4K UHD HEVC 60fps 5.1', 'Sports', STREAM_BIG_BUCK_BUNNY, true),
-    ch('ch_f1', 102, '[UK] Sky Sports F1 4K HDR 50fps', 'Sports', STREAM_TEARS_OF_STEEL, true),
-    ch('ch_nba', 103, 'US| NBA TV FHD 60fps', 'Sports', STREAM_ANGEL_ONE),
-    ch('ch_dazn', 104, 'RAW: DAZN Combat HD', 'Sports', STREAM_APPLE_BIPBOP),
+    ch('ch_nba', 101, 'US| VIP: NBA TV 4K UHD 60fps', 'NBA Live', STREAM_ANGEL_ONE, true),
+    ch('ch_nba_lp1', 102, 'US| NBA League Pass 1: Lakers vs Celtics FHD 60fps', 'NBA Live', STREAM_BIG_BUCK_BUNNY, true),
+    ch('ch_espn', 103, 'US| VIP: ESPN NBA Live 4K UHD HEVC 60fps 5.1', 'NBA Live', STREAM_BIG_BUCK_BUNNY, true),
+    ch('ch_tnt_nba', 104, 'US| TNT NBA Tip-Off FHD 60fps 5.1', 'NBA Live', STREAM_TEARS_OF_STEEL, true),
+    ch('ch_nba_lp2', 105, 'US| NBA League Pass 2: Warriors vs Nuggets FHD 60fps', 'NBA Live', STREAM_APPLE_BIPBOP),
+    ch('ch_abc_nba', 106, 'US| ABC NBA Primetime FHD 60fps', 'NBA Live', STREAM_ANGEL_ONE),
+    ch('ch_f1', 107, '[UK] Sky Sports F1 4K HDR 50fps', 'Sports', STREAM_TEARS_OF_STEEL, true),
+    ch('ch_dazn', 108, 'RAW: DAZN Combat HD', 'Sports', STREAM_APPLE_BIPBOP),
     ch('ch_skynews', 201, '[UK] Sky News FHD', 'News', STREAM_APPLE_BIPBOP, true),
     ch('ch_bbc', 202, 'UK: BBC World News HD', 'News', STREAM_BIG_BUCK_BUNNY),
     ch('ch_bloomberg', 203, 'US| Bloomberg TV 4K', 'News', STREAM_TEARS_OF_STEEL),
@@ -145,6 +149,12 @@ export function buildDemoBundle(nowMs = Date.now()): {
   ];
 
   const templates: Record<string, Array<[string, string]>> = {
+    'NBA Live': [
+      ['NBA Tip-Off Live Studio', 'Pre-game matchups, injury reports, and starting five breakdowns.'],
+      ['NBA Primetime Live Game', 'Live hardwood action in crisp 60fps with courtside commentary.'],
+      ['NBA GameTime & Post-Game', 'Instant highlights, box score analysis, and locker room interviews.'],
+      ['Inside the NBA Live', 'Hall of Fame analysts break down tonight’s biggest dunks and clutch plays.']
+    ],
     Sports: [
       ['Pre-Game Tactical Breakdown', 'Studio analysts preview matchups, lineups, and tactical battles.'],
       ['Championship Live Matchday', 'Live stadium broadcast with multi-angle 4K telemetry and commentary.'],

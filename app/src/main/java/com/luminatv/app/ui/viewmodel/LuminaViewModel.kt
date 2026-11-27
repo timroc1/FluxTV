@@ -86,12 +86,13 @@ class LuminaViewModel(
                 _uiState.update { state ->
                     val resolvedDest = if (!initialRouteResolved && playlists.isNotEmpty() && state.destination == MainDestination.ONBOARDING) {
                         initialRouteResolved = true
-                        MainDestination.LIVE_TV
+                        MainDestination.HOME
                     } else {
                         if (playlists.isNotEmpty()) initialRouteResolved = true
                         state.destination
                     }
-                    state.copy(playlists = playlists, destination = resolvedDest)
+                    val resolvedRail = if (resolvedDest == MainDestination.HOME) RailItem.HOME else state.selectedRailItem
+                    state.copy(playlists = playlists, destination = resolvedDest, selectedRailItem = resolvedRail)
                 }
             }
         }
@@ -402,6 +403,9 @@ class LuminaViewModel(
 
     fun selectRailItem(item: RailItem) {
         when (item) {
+            RailItem.HOME -> _uiState.update {
+                it.copy(destination = MainDestination.HOME, selectedRailItem = item)
+            }
             RailItem.SEARCH -> _uiState.update {
                 it.copy(destination = MainDestination.SEARCH, selectedRailItem = item)
             }
@@ -442,6 +446,28 @@ class LuminaViewModel(
                 it.copy(destination = MainDestination.SETTINGS, selectedRailItem = item)
             }
         }
+    }
+
+    fun openSportsGuide() {
+        val state = _uiState.value
+        val sportsGroup = state.groups.firstOrNull {
+            it.title.contains("nba", ignoreCase = true) || it.title.contains("basketball", ignoreCase = true)
+        } ?: state.groups.firstOrNull {
+            it.title.contains("sport", ignoreCase = true)
+        }
+        if (sportsGroup != null) {
+            selectGroup(sportsGroup.id)
+        }
+        _uiState.update {
+            it.copy(
+                destination = MainDestination.LIVE_TV,
+                liveOverlayMode = LiveOverlayMode.EPG_OVERLAY,
+                activeEpgColumn = EpgColumn.GRID,
+                selectedRailItem = RailItem.LIVE_TV,
+                activeVodItem = null
+            )
+        }
+        _effects.tryEmit(UiEffect.RequestEpgColumnFocus(EpgColumn.GRID))
     }
 
     fun selectGroup(groupId: String) {
@@ -831,6 +857,16 @@ class LuminaViewModel(
     fun handleBackPressed(nowMs: Long = System.currentTimeMillis()) {
         val state = _uiState.value
 
+        if (state.destination == MainDestination.HOME) {
+            if (lastExitPromptMs >= 0L && nowMs - lastExitPromptMs <= DOUBLE_BACK_EXIT_WINDOW_MS) {
+                _effects.tryEmit(UiEffect.ExitApp)
+            } else {
+                lastExitPromptMs = nowMs
+                _effects.tryEmit(UiEffect.ShowToast("Press Back again to exit FluxTV"))
+            }
+            return
+        }
+
         if (state.destination == MainDestination.ONBOARDING) {
             if (state.playlists.isNotEmpty()) {
                 _uiState.update {
@@ -914,7 +950,7 @@ class LuminaViewModel(
                             if (state.activeChannelId != null) {
                                 _uiState.update { it.copy(liveOverlayMode = LiveOverlayMode.FULLSCREEN) }
                             }
-                            _effects.tryEmit(UiEffect.ShowToast("Press Back again to exit LuminaTV"))
+                            _effects.tryEmit(UiEffect.ShowToast("Press Back again to exit FluxTV"))
                         }
                     }
                 }

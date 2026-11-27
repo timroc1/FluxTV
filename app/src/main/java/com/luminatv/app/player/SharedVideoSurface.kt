@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.compose.ContentFrame
 import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
 import androidx.tv.material3.Icon
@@ -33,6 +34,7 @@ import androidx.tv.material3.Text
 import com.luminatv.app.ui.components.LuminaFocusSurface
 import com.luminatv.app.ui.theme.LuminaColors
 
+@androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 fun SharedVideoSurface(
     controller: Media3PlaybackController,

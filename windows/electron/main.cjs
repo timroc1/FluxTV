@@ -58,14 +58,32 @@ function createWindow() {
     height: 780,
     minWidth: 1024,
     minHeight: 620,
-    title: 'LuminaTV',
+    title: 'FluxTV',
+    icon: path.join(__dirname, 'icon.ico'),
+    show: true,
     backgroundColor: '#0B0D12',
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
+      sandbox: true,
       webSecurity: true
+    }
+  });
+
+  mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    const devUrl = process.env.LUMINA_DEV_URL;
+    if (devUrl && url.startsWith(devUrl)) return;
+    if (url.startsWith('file://')) return;
+    event.preventDefault();
+  });
+
+  mainWindow.once('ready-to-show', () => {
+    if (mainWindow) {
+      mainWindow.show();
+      mainWindow.focus();
     }
   });
 

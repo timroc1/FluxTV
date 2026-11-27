@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -129,15 +130,23 @@ fun EpgOverlay(
         ?: EpgTimelineIndexer.findCurrentAndNext(focusedPrograms, nowMs).first
         ?: focusedPrograms.firstOrNull()
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .background(tokens.scrimColor)
-            .padding(16.dp)
     ) {
+        val isCompact = maxHeight < 480.dp || maxWidth < 960.dp
+        val outerPad = if (isCompact) 8.dp else 16.dp
+        val colGap = if (isCompact) 8.dp else 12.dp
+        val groupsWidth = if (isCompact) 142.dp else 204.dp
+        val previewHeight = if (isCompact) 104.dp else 182.dp
+        val channelColWidth = if (isCompact) 148.dp else 216.dp
+
         Row(
-            modifier = Modifier.fillMaxSize(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(outerPad),
+            horizontalArrangement = Arrangement.spacedBy(colGap)
         ) {
             // Column 1: Collapsible Left Rail
             CollapsibleLeftRail(
@@ -154,6 +163,7 @@ fun EpgOverlay(
             ChannelGroupsColumn(
                 groups = uiState.groups,
                 selectedGroupId = uiState.selectedGroupId,
+                columnWidth = groupsWidth,
                 groupFocusRequester = groupFocusRequester,
                 leftFocusRequester = railFocusRequester,
                 rightFocusRequester = gridFocusRequester,
@@ -169,15 +179,15 @@ fun EpgOverlay(
                     .clip(RoundedCornerShape(tokens.pillRadius))
                     .background(tokens.panelColor)
                     .border(1.dp, tokens.borderColor, RoundedCornerShape(tokens.pillRadius))
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(if (isCompact) 10.dp else 14.dp),
+                verticalArrangement = Arrangement.spacedBy(if (isCompact) 8.dp else 12.dp)
             ) {
                 // Top Half: Mini-Preview Window + Focused Program Info
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(182.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                        .height(previewHeight),
+                    horizontalArrangement = Arrangement.spacedBy(if (isCompact) 10.dp else 16.dp)
                 ) {
                     // Mini-Preview Window Slot (transparent frame over the shared live video surface)
                     Box(
@@ -203,6 +213,8 @@ fun EpgOverlay(
                         isPreviewingFocused = focusedChannel?.id == uiState.previewingChannelId,
                         autoCleanNames = uiState.settings.autoCleanChannelNames,
                         nowMs = nowMs,
+                        isCompact = isCompact,
+                        onWatchFullScreen = { focusedChannel?.let(onWatchFullScreen) },
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
@@ -214,6 +226,7 @@ fun EpgOverlay(
                     timelineStartMs = timelineStartMs,
                     timelineHours = timelineHours,
                     dpPerMinute = tokens.epgDpPerMinute,
+                    channelHeaderWidth = channelColWidth,
                     scrollState = timelineScrollState
                 )
 
@@ -259,7 +272,8 @@ fun EpgOverlay(
                                 timelineStartMs = timelineStartMs,
                                 timelineEndMs = timelineEndMs,
                                 dpPerMinute = tokens.epgDpPerMinute,
-                                rowHeight = tokens.epgRowHeight,
+                                rowHeight = if (isCompact) 48.dp else tokens.epgRowHeight,
+                                channelHeaderWidth = channelColWidth,
                                 scrollState = timelineScrollState,
                                 nowMs = nowMs,
                                 rowFocusRequester = if (isFocusTarget) gridFocusRequester else null,
@@ -293,6 +307,7 @@ fun EpgOverlay(
 private fun ChannelGroupsColumn(
     groups: List<ChannelGroup>,
     selectedGroupId: String,
+    columnWidth: Dp,
     groupFocusRequester: FocusRequester,
     leftFocusRequester: FocusRequester,
     rightFocusRequester: FocusRequester,
@@ -303,14 +318,14 @@ private fun ChannelGroupsColumn(
 
     Column(
         modifier = Modifier
-            .width(204.dp)
+            .width(columnWidth)
             .fillMaxHeight()
             .clip(RoundedCornerShape(tokens.pillRadius))
             .background(tokens.panelColor)
             .border(1.dp, tokens.borderColor, RoundedCornerShape(tokens.pillRadius))
             .onFocusChanged { if (it.hasFocus) onGroupColumnFocused() }
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Text(
             text = "Categories",
@@ -381,6 +396,8 @@ private fun FocusedProgramInfoCard(
     isPreviewingFocused: Boolean,
     autoCleanNames: Boolean,
     nowMs: Long,
+    isCompact: Boolean,
+    onWatchFullScreen: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalLuminaTokens.current
@@ -389,7 +406,7 @@ private fun FocusedProgramInfoCard(
             .clip(RoundedCornerShape(tokens.cornerRadius))
             .background(tokens.cardColor.copy(alpha = if (tokens.isGlass) 0.58f else 1f))
             .border(1.dp, tokens.borderColor, RoundedCornerShape(tokens.cornerRadius))
-            .padding(16.dp),
+            .padding(if (isCompact) 10.dp else 16.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
         if (channel == null) {
@@ -432,24 +449,26 @@ private fun FocusedProgramInfoCard(
             Text(
                 text = program?.title ?: "Live Channel Broadcast",
                 color = LuminaColors.TextPrimary,
-                fontSize = 20.sp,
+                fontSize = if (isCompact) 15.sp else 20.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
 
-            Text(
-                text = program?.description?.ifBlank { "Live broadcast stream." }
-                    ?: "Press OK to preview here, press OK again for full-screen.",
-                color = LuminaColors.TextSecondary,
-                fontSize = 13.sp,
-                lineHeight = 18.sp,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
+            if (!isCompact) {
+                Text(
+                    text = program?.description?.ifBlank { "Live broadcast stream." }
+                        ?: "Tap or press OK to preview, then tap Full Screen.",
+                    color = LuminaColors.TextSecondary,
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (program != null) {
                 LiveProgressBar(
                     progress = if (program.isLiveAt(nowMs)) program.progressAt(nowMs) else 0f,
@@ -467,25 +486,36 @@ private fun FocusedProgramInfoCard(
                 } else {
                     "Live"
                 }
-                Text(text = timeText, color = LuminaColors.TextSecondary, fontSize = 12.sp)
-                Text(
-                    text = if (isPreviewingFocused) "Press OK again -> Full-Screen" else "OK -> Preview • Hold OK -> Menu",
-                    color = if (isPreviewingFocused) LuminaColors.SuccessGreen else LuminaColors.TextMuted,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
+                Text(text = timeText, color = LuminaColors.TextSecondary, fontSize = 11.sp)
+                LuminaFocusSurface(
+                    onClick = onWatchFullScreen,
+                    cornerRadius = 8.dp,
+                    containerColor = LuminaColors.FocusElectricBlue.copy(alpha = 0.25f)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(Icons.Rounded.Fullscreen, contentDescription = null, modifier = Modifier.size(14.dp))
+                        Text(
+                            text = if (isPreviewingFocused) "Full Screen" else "Watch",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
             }
         }
     }
 }
-
-private val CHANNEL_HEADER_WIDTH = 216.dp
 
 @Composable
 private fun EpgTimelineHeader(
     timelineStartMs: Long,
     timelineHours: Int,
     dpPerMinute: Dp,
+    channelHeaderWidth: Dp,
     scrollState: ScrollState
 ) {
     val slotCount = timelineHours * 2 // 30-minute intervals
@@ -494,12 +524,12 @@ private fun EpgTimelineHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(28.dp),
+            .height(26.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
-                .width(CHANNEL_HEADER_WIDTH)
+                .width(channelHeaderWidth)
                 .padding(horizontal = 8.dp),
             contentAlignment = Alignment.CenterStart
         ) {
@@ -546,6 +576,7 @@ private fun EpgChannelRow(
     timelineEndMs: Long,
     dpPerMinute: Dp,
     rowHeight: Dp,
+    channelHeaderWidth: Dp,
     scrollState: ScrollState,
     nowMs: Long,
     rowFocusRequester: FocusRequester?,
@@ -573,7 +604,7 @@ private fun EpgChannelRow(
         // Channel Header on the left (non-focusable visual anchor; focus moves cleanly across EPG program slots)
         Row(
             modifier = Modifier
-                .width(CHANNEL_HEADER_WIDTH - 8.dp)
+                .width(channelHeaderWidth - 8.dp)
                 .fillMaxHeight()
                 .clip(RoundedCornerShape(tokens.cornerRadius))
                 .background(

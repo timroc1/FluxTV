@@ -1,5 +1,6 @@
 package com.luminatv.app
 
+import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.os.Bundle
 import android.view.WindowManager
@@ -45,6 +46,7 @@ class MainActivity : ComponentActivity() {
         get() = viewModel.playbackController as Media3PlaybackController
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)

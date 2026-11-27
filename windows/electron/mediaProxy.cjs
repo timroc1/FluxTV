@@ -5,7 +5,8 @@ const { spawn } = require('node:child_process');
 function safeRequireFfmpegStatic() {
   try {
     const resolved = require('ffmpeg-static');
-    return typeof resolved === 'string' && resolved.length > 0 ? resolved : null;
+    if (typeof resolved !== 'string' || resolved.length === 0) return null;
+    return resolved.replace(/app\.asar([\\/])/i, 'app.asar.unpacked$1');
   } catch {
     return null;
   }
@@ -263,9 +264,21 @@ function createMediaProxy(ffmpegPathOverride) {
       killed = true;
       activeProcs.delete(proc);
       try {
+        proc.stdout.unpipe(res);
+      } catch {
+        // Ignore unpipe errors
+      }
+      try {
         proc.kill('SIGKILL');
       } catch {
         // Ignore already-exited child processes
+      }
+      if (!res.writableEnded) {
+        try {
+          res.end();
+        } catch {
+          // Ignore write after end errors
+        }
       }
     };
 
@@ -280,12 +293,10 @@ function createMediaProxy(ffmpegPathOverride) {
     req.on('close', cleanupProc);
     res.on('close', cleanupProc);
     proc.on('error', () => {
-      activeProcs.delete(proc);
-      if (!res.writableEnded) res.end();
+      cleanupProc();
     });
     proc.on('exit', () => {
-      activeProcs.delete(proc);
-      if (!res.writableEnded) res.end();
+      cleanupProc();
     });
   });
 

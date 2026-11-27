@@ -4,8 +4,11 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,12 +16,14 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -47,6 +52,8 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
@@ -91,7 +98,7 @@ fun OnboardingScreen(
         runCatching { demoButtonFocusRequester.requestFocus() }
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(
@@ -100,11 +107,13 @@ fun OnboardingScreen(
                     radius = 1200f
                 )
             )
-            .padding(24.dp)
+            .imePadding()
+            .padding(14.dp)
     ) {
+        val isCompactHeight = maxHeight < 460.dp
         Row(
             modifier = Modifier.fillMaxSize(),
-            horizontalArrangement = Arrangement.spacedBy(20.dp)
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             if (showLeftRail) {
                 CollapsibleLeftRail(
@@ -119,7 +128,7 @@ fun OnboardingScreen(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight(),
-                verticalArrangement = Arrangement.spacedBy(18.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 // Header + Instant Demo button
                 Row(
@@ -127,18 +136,35 @@ fun OnboardingScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            text = "LuminaTV",
-                            color = LuminaColors.TextPrimary,
-                            fontSize = 30.sp,
-                            fontWeight = FontWeight.Bold
+                    Row(
+                        modifier = Modifier.weight(1f).padding(end = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        androidx.compose.foundation.Image(
+                            painter = androidx.compose.ui.res.painterResource(id = com.luminatv.app.R.drawable.app_logo),
+                            contentDescription = "FluxTV",
+                            modifier = Modifier
+                                .size(if (isCompactHeight) 38.dp else 52.dp)
+                                .clip(RoundedCornerShape(12.dp)),
+                            contentScale = androidx.compose.ui.layout.ContentScale.Fit
                         )
-                        Text(
-                            text = "Zero-friction IPTV setup. Pair with your phone or try the interactive demo.",
-                            color = LuminaColors.TextSecondary,
-                            fontSize = 15.sp
-                        )
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = "FluxTV",
+                                color = LuminaColors.TextPrimary,
+                                fontSize = if (isCompactHeight) 22.sp else 30.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Pair with your phone or enter an M3U / Xtream playlist.",
+                                color = LuminaColors.TextSecondary,
+                                fontSize = if (isCompactHeight) 12.sp else 15.sp,
+                                maxLines = 1
+                            )
+                        }
                     }
 
                     LuminaFocusSurface(
@@ -211,52 +237,52 @@ fun OnboardingScreen(
                     // Option 1: Add via Phone (QR Code)
                     Column(
                         modifier = Modifier
-                            .weight(0.9f)
+                            .weight(0.82f)
                             .fillMaxHeight()
                             .clip(RoundedCornerShape(tokens.pillRadius))
                             .background(tokens.panelColor)
                             .border(1.dp, tokens.borderColor, RoundedCornerShape(tokens.pillRadius))
-                            .padding(24.dp),
-                        verticalArrangement = Arrangement.SpaceBetween
+                            .verticalScroll(rememberScrollState())
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.QrCode2,
                                     contentDescription = null,
                                     tint = LuminaColors.FocusElectricBlue,
-                                    modifier = Modifier.size(24.dp)
+                                    modifier = Modifier.size(20.dp)
                                 )
                                 Text(
-                                    text = "1. Add via Phone (QR Code)",
+                                    text = "1. Add via Phone (QR)",
                                     color = LuminaColors.TextPrimary,
-                                    fontSize = 20.sp,
+                                    fontSize = if (isCompactHeight) 16.sp else 20.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
                             }
                             Text(
-                                text = "Scan with your phone camera on the same Wi-Fi to paste an M3U URL or Xtream Codes without typing on your remote.",
+                                text = "Scan on the same Wi-Fi to paste M3U or Xtream details from your phone.",
                                 color = LuminaColors.TextSecondary,
-                                fontSize = 14.sp
+                                fontSize = if (isCompactHeight) 12.sp else 14.sp
                             )
                         }
 
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .weight(1f)
-                                .padding(vertical = 12.dp),
+                                .padding(vertical = 4.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(196.dp)
-                                    .clip(RoundedCornerShape(16.dp))
+                                    .size(if (isCompactHeight) 124.dp else 188.dp)
+                                    .clip(RoundedCornerShape(14.dp))
                                     .background(Color.White)
-                                    .padding(12.dp),
+                                    .padding(10.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 if (qrBitmap != null) {
@@ -298,49 +324,60 @@ fun OnboardingScreen(
                     // Option 2: Manual Entry (M3U / Xtream)
                     Column(
                         modifier = Modifier
-                            .weight(1.1f)
+                            .weight(1.15f)
                             .fillMaxHeight()
                             .clip(RoundedCornerShape(tokens.pillRadius))
                             .background(tokens.panelColor)
                             .border(1.dp, tokens.borderColor, RoundedCornerShape(tokens.pillRadius))
-                            .padding(24.dp)
+                            .padding(16.dp)
                             .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text(
                             text = "2. Manual Entry",
                             color = LuminaColors.TextPrimary,
-                            fontSize = 20.sp,
+                            fontSize = 18.sp,
                             fontWeight = FontWeight.SemiBold
                         )
 
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
                             LuminaFocusSurface(
                                 onClick = { manualTab = ManualEntryTab.M3U },
+                                modifier = Modifier.weight(1f),
                                 isSelected = manualTab == ManualEntryTab.M3U,
                                 cornerRadius = 10.dp
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    horizontalArrangement = Arrangement.Center
                                 ) {
                                     Icon(Icons.Rounded.Link, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
                                     Text("M3U Playlist", fontWeight = FontWeight.Medium, fontSize = 14.sp)
                                 }
                             }
 
                             LuminaFocusSurface(
                                 onClick = { manualTab = ManualEntryTab.XTREAM },
+                                modifier = Modifier.weight(1f),
                                 isSelected = manualTab == ManualEntryTab.XTREAM,
                                 cornerRadius = 10.dp
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    horizontalArrangement = Arrangement.Center
                                 ) {
                                     Icon(Icons.Rounded.Dns, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
                                     Text("Xtream Codes", fontWeight = FontWeight.Medium, fontSize = 14.sp)
                                 }
                             }
@@ -435,6 +472,8 @@ private fun TvFormField(
 ) {
     val tokens = LocalLuminaTokens.current
     var isFocused by remember { mutableStateOf(false) }
+    val fieldFocusRequester = remember { FocusRequester() }
+    val boxInteraction = remember { MutableInteractionSource() }
 
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Text(
@@ -453,6 +492,12 @@ private fun TvFormField(
                     color = if (isFocused) tokens.focusRingColor else tokens.borderColor,
                     shape = RoundedCornerShape(10.dp)
                 )
+                .clickable(
+                    interactionSource = boxInteraction,
+                    indication = null
+                ) {
+                    runCatching { fieldFocusRequester.requestFocus() }
+                }
                 .padding(horizontal = 14.dp, vertical = 11.dp)
         ) {
             if (value.isEmpty()) {
@@ -471,9 +516,14 @@ private fun TvFormField(
                     fontSize = 14.sp
                 ),
                 cursorBrush = SolidColor(LuminaColors.FocusElectricBlue),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = if (isPassword) KeyboardType.Password else KeyboardType.Text,
+                    imeAction = if (isPassword) ImeAction.Done else ImeAction.Next
+                ),
                 visualTransformation = if (isPassword) PasswordVisualTransformation() else VisualTransformation.None,
                 modifier = Modifier
                     .fillMaxWidth()
+                    .focusRequester(fieldFocusRequester)
                     .onFocusChanged { isFocused = it.isFocused }
             )
         }

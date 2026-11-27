@@ -36,6 +36,7 @@ import {
 } from './core/xtreamClient';
 import { VideoEngine } from './player/VideoEngine';
 import { LiveTvScreen } from './screens/LiveTvScreen';
+import { HomeScreen } from './screens/HomeScreen';
 import { OnboardingScreen } from './screens/OnboardingScreen';
 import { SearchScreen } from './screens/SearchScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
@@ -233,9 +234,9 @@ export const App: React.FC = () => {
           if (first) {
             setPreviewingChannelId(first.id);
             setActiveChannelId(first.id);
-            engine.playLive(first.id, first.streamUrl);
           }
-          setDestination('live_tv');
+          setDestination('home');
+          setSelectedRailItem('home');
           setOverlayMode('epg_overlay');
         }
       })
@@ -505,12 +506,11 @@ export const App: React.FC = () => {
     setSelectedGroupId(GROUP_ALL);
     setStatusMessage(`Loaded ${bundle.playlist.name} (${bundle.channels.length} channels)`);
     setErrorMessage(null);
-    setDestination('live_tv');
+    setDestination('home');
     setOverlayMode('epg_overlay');
     setActiveEpgColumn('grid');
-    setSelectedRailItem('live_tv');
+    setSelectedRailItem('home');
     persistCatalog(nextPlaylists, bundle.channels, bundle.programs, bundle.vodItems);
-    if (bundle.channels[0]) startPreviewChannel(bundle.channels[0]);
   }, [persistCatalog, startPreviewChannel]);
 
   const importM3u = useCallback(
@@ -559,13 +559,12 @@ export const App: React.FC = () => {
         setVodItems(nextVod);
         if (newPrograms.length) setPrograms(nextPrograms);
 
-        setDestination('live_tv');
+        setDestination('home');
         setOverlayMode('epg_overlay');
-        setSelectedRailItem('live_tv');
+        setSelectedRailItem('home');
         setStatusMessage(`Imported ${source.name} (${source.channelCount} channels)`);
         showToast(`Imported ${source.channelCount} channels`);
         persistCatalog(nextPlaylists, nextChannels, nextPrograms, nextVod);
-        if (parsed.channels[0]) startPreviewChannel(parsed.channels[0]);
       } catch (err) {
         setErrorMessage(err instanceof Error ? err.message : 'Failed to import M3U playlist.');
       } finally {
@@ -616,13 +615,12 @@ export const App: React.FC = () => {
         setVodItems(nextVod);
         if (newPrograms.length) setPrograms(nextPrograms);
 
-        setDestination('live_tv');
+        setDestination('home');
         setOverlayMode('epg_overlay');
-        setSelectedRailItem('live_tv');
+        setSelectedRailItem('home');
         setStatusMessage(`Connected ${source.name} (${source.channelCount} channels)`);
         showToast(`Connected ${source.channelCount} channels`);
         persistCatalog(nextPlaylists, nextChannels, nextPrograms, nextVod);
-        if (bundle.channels[0]) startPreviewChannel(bundle.channels[0]);
       } catch (err) {
         setErrorMessage(err instanceof Error ? err.message : 'Xtream connection failed.');
       } finally {
@@ -716,12 +714,21 @@ export const App: React.FC = () => {
       return;
     }
 
+    if (destination === 'home') {
+      const now = Date.now();
+      if (lastBackRailRef.current >= 0 && now - lastBackRailRef.current <= 2000) {
+        window.luminaBridge?.exitApp();
+      } else {
+        lastBackRailRef.current = now;
+        showToast('Press Escape again to exit FluxTV');
+      }
+      return;
+    }
+
     if (destination !== 'live_tv') {
       if (playlists.length) {
-        setDestination('live_tv');
-        setOverlayMode('epg_overlay');
-        setActiveEpgColumn('rail');
-        setSelectedRailItem('live_tv');
+        setDestination('home');
+        setSelectedRailItem('home');
       } else {
         setDestination('onboarding');
       }
@@ -773,7 +780,7 @@ export const App: React.FC = () => {
       } else {
         lastBackRailRef.current = now;
         if (activeChannelId) setOverlayMode('fullscreen');
-        showToast('Press Escape again to exit LuminaTV');
+        showToast('Press Escape again to exit FluxTV');
       }
     }
   }, [
@@ -898,6 +905,9 @@ export const App: React.FC = () => {
         setQuickActionSheet('none');
       }
       switch (item) {
+        case 'home':
+          setDestination('home');
+          break;
         case 'search':
           setDestination('search');
           break;
@@ -1003,6 +1013,37 @@ export const App: React.FC = () => {
           onAddM3u={importM3u}
           onAddXtream={importXtream}
           onRemoteSubmission={handleRemoteSubmission}
+        />
+      )}
+
+      {destination === 'home' && (
+        <HomeScreen
+          allChannels={allChannels}
+          channelById={channelById}
+          hiddenIds={hiddenIds}
+          favoriteIds={favoriteIds}
+          recentChannelIds={recentChannelIds}
+          programsByEpgId={programsByEpgId}
+          moviesCount={vodItems.filter((v) => v.type === 'movie').length}
+          seriesCount={vodItems.filter((v) => v.type === 'series').length}
+          autoClean={settings.autoCleanChannelNames}
+          clockEpochMs={clockEpochMs}
+          onSelectRailItem={selectRailItem}
+          onWatchChannel={(ch) => {
+            setSelectedRailItem('live_tv');
+            watchFullScreen(ch);
+          }}
+          onToggleFavorite={toggleFavorite}
+          onOpenSportsGuide={() => {
+            const sportsGroup =
+              groups.find((g) => /\b(nba|basketball)\b/i.test(g.title)) ||
+              groups.find((g) => /\bsports?\b/i.test(g.title));
+            setSelectedGroupId(sportsGroup ? sportsGroup.id : GROUP_ALL);
+            setSelectedRailItem('live_tv');
+            setDestination('live_tv');
+            setOverlayMode('epg_overlay');
+            setActiveEpgColumn('grid');
+          }}
         />
       )}
 

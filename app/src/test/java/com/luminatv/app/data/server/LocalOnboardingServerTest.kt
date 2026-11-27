@@ -30,7 +30,7 @@ class LocalOnboardingServerTest {
             }
             assertEquals(200, getConn.responseCode)
             val html = getConn.inputStream.bufferedReader().readText()
-            assertTrue(html.contains("LuminaTV"))
+            assertTrue(html.contains("FluxTV"))
             assertTrue(html.contains("/api/playlist"))
             getConn.disconnect()
 

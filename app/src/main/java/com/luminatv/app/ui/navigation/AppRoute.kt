@@ -11,6 +11,7 @@ import com.luminatv.app.model.UserSettings
 import com.luminatv.app.model.VodItem
 
 enum class MainDestination {
+    HOME,
     ONBOARDING,
     LIVE_TV,
     MOVIES,
@@ -35,6 +36,7 @@ enum class EpgColumn {
 }
 
 enum class RailItem(val label: String) {
+    HOME("Home"),
     SEARCH("Search"),
     FAVORITES("Favorites"),
     LIVE_TV("Live TV"),

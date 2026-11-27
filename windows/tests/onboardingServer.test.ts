@@ -15,7 +15,7 @@ describe('onboardingServer (Windows QR HTTP server)', () => {
       const getRes = await fetch(`${base}/`);
       expect(getRes.status).toBe(200);
       const html = await getRes.text();
-      expect(html).toContain('LuminaTV');
+      expect(html).toContain('FluxTV');
       expect(html).toContain('/api/playlist');
 
       const m3uRes = await fetch(`${base}/api/playlist`, {

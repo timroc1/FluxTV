@@ -1,19 +1,31 @@
-# Gradle / Android build artifacts (root LuminaTV-Android.apk is tracked)
+# Gradle / Android build artifacts
 .gradle/
 .idea/
 local.properties
 app/build/
-build/
+/build/
+!windows/build/
 *.iml
 *.hprof
 captures/
 
-# Windows Electron dependencies & build output
+# Windows Electron dependencies, builds & local signing certs
 windows/node_modules/
 windows/dist/
 windows/.vite/
+windows/release/
+windows/certs/
 
-# OS / Logs
+# Large release binaries (distributed via GitHub Releases, not Git history)
+*.apk
+*.zip
+*.exe
+LuminaTV-Windows/
+
+# Scratch / OS / Logs
+generate_icons.py
+windows/debug_main.cjs
+windows/test_launch.cjs
 .DS_Store
 Thumbs.db
 *.log

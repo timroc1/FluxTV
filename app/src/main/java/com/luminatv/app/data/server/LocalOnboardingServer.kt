@@ -123,7 +123,7 @@ class LocalOnboardingServer(
         return newFixedLengthResponse(
             Response.Status.OK,
             "application/json",
-            """{"ok":true,"message":"Sent to LuminaTV! Importing channels now."}"""
+            """{"ok":true,"message":"Sent to FluxTV! Importing channels now."}"""
         )
     }
 
@@ -171,7 +171,7 @@ class LocalOnboardingServer(
             <head>
               <meta charset="utf-8">
               <meta name="viewport" content="width=device-width,initial-scale=1">
-              <title>LuminaTV Setup</title>
+              <title>FluxTV Setup</title>
               <style>
                 :root { color-scheme: dark; }
                 body {
@@ -208,7 +208,7 @@ class LocalOnboardingServer(
             </head>
             <body>
               <div class="card">
-                <h1>LuminaTV</h1>
+                <h1>FluxTV</h1>
                 <p>Send your IPTV playlist straight to your TV.</p>
                 <div class="tabs">
                   <button class="tab active" id="tabM3u" onclick="setMode('m3u')">M3U URL</button>

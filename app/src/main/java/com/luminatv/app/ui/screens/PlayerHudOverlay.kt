@@ -85,11 +85,11 @@ fun BottomFloatingPillHud(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 42.dp, vertical = 28.dp)
+                .padding(horizontal = 16.dp, vertical = 14.dp)
                 .clip(RoundedCornerShape(tokens.pillRadius))
                 .background(tokens.panelColor)
                 .border(1.dp, tokens.borderColor, RoundedCornerShape(tokens.pillRadius))
-                .padding(horizontal = 22.dp, vertical = 16.dp)
+                .padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
             if (vodItem != null) {
                 VodHudContent(

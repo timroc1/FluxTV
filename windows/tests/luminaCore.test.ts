@@ -19,6 +19,7 @@ import {
 } from '../src/core/seriesParser';
 import { EpgProgram, VodItem } from '../src/core/types';
 import { searchVodItems } from '../src/core/vodSearch';
+import { selectTopNbaLiveChannels } from '../src/core/nbaChannels';
 import { parseXmltvText } from '../src/core/xmltvParser';
 import { extractXtreamSeriesId, parseXtreamSeriesInfo, XtreamUrlBuilder } from '../src/core/xtreamClient';
 import {
@@ -556,5 +557,20 @@ describe('audio engine & menu sounds', () => {
     expect(clampPlaybackPositionMs(95_000, 90_000)).toBe(90_000);
     expect(clampPlaybackPositionMs(-500, 90_000)).toBe(0);
     expect(clampPlaybackPositionMs(12_345, 0)).toBe(12_345);
+  });
+});
+
+describe('selectTopNbaLiveChannels', () => {
+  it('prioritizes NBA TV, League Pass, NBA teams, and national NBA networks', () => {
+    const now = Date.now();
+    const bundle = buildDemoBundle(now);
+    const epgMap = buildEpgIndex(bundle.programs);
+    const ranked = selectTopNbaLiveChannels(bundle.channels, new Set(), new Set(), epgMap, now, true, 8);
+
+    expect(ranked.length).toBeGreaterThanOrEqual(6);
+    expect(ranked[0].channel.id).toBe('ch_nba');
+    expect(ranked[0].badgeLabel).toBe('NBA TV');
+    expect(ranked.some((r) => r.badgeLabel === 'LEAGUE PASS')).toBe(true);
+    expect(ranked.every((r) => r.matchKind !== 'sports')).toBe(true);
   });
 });

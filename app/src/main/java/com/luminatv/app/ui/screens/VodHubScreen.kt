@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -100,7 +101,7 @@ fun VodHubScreen(
 
     val heroAccent = Color(focusedVod?.accentColorHex ?: 0xFF1E3A8A)
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(
@@ -109,11 +110,13 @@ fun VodHubScreen(
                     radius = 1350f
                 )
             )
-            .padding(18.dp)
     ) {
+        val isCompact = maxHeight < 480.dp
         Row(
-            modifier = Modifier.fillMaxSize(),
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(if (isCompact) 10.dp else 18.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (isCompact) 10.dp else 16.dp)
         ) {
             CollapsibleLeftRail(
                 selectedItem = selectedRailItem,
@@ -141,12 +144,13 @@ fun VodHubScreen(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight(),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                    verticalArrangement = Arrangement.spacedBy(if (isCompact) 10.dp else 16.dp)
                 ) {
                     // Top Hero Banner for Focused Title
                     focusedVod?.let { hero ->
                         VodHeroBanner(
                             item = hero,
+                            isCompact = isCompact,
                             onPlay = { onPlayVod(hero) }
                         )
                     }
@@ -184,6 +188,7 @@ fun VodHubScreen(
                                         val isFirstOverall = railIdx == 0 && itemIdx == 0
                                         VodPosterCard(
                                             item = vod,
+                                            posterWidth = if (isCompact) 104.dp else 154.dp,
                                             cornerRadius = tokens.cornerRadius,
                                             modifier = Modifier
                                                 .let { m -> if (isFirstOverall) m.focusRequester(firstPosterFocusRequester) else m }
@@ -207,6 +212,7 @@ fun VodHubScreen(
 @Composable
 private fun VodHeroBanner(
     item: VodItem,
+    isCompact: Boolean,
     onPlay: () -> Unit
 ) {
     val tokens = LocalLuminaTokens.current
@@ -215,7 +221,7 @@ private fun VodHeroBanner(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(236.dp)
+            .height(if (isCompact) 134.dp else 236.dp)
             .clip(RoundedCornerShape(tokens.pillRadius))
             .background(
                 Brush.horizontalGradient(
@@ -223,13 +229,13 @@ private fun VodHeroBanner(
                 )
             )
             .border(1.dp, tokens.borderColor, RoundedCornerShape(tokens.pillRadius))
-            .padding(24.dp)
+            .padding(if (isCompact) 14.dp else 24.dp)
     ) {
         Column(
             modifier = Modifier
-                .fillMaxWidth(0.72f)
+                .fillMaxWidth(if (isCompact) 0.92f else 0.72f)
                 .align(Alignment.CenterStart),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(if (isCompact) 5.dp else 10.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -274,20 +280,22 @@ private fun VodHeroBanner(
             Text(
                 text = item.title,
                 color = LuminaColors.TextPrimary,
-                fontSize = 30.sp,
+                fontSize = if (isCompact) 20.sp else 30.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
 
-            Text(
-                text = item.synopsis,
-                color = LuminaColors.TextSecondary,
-                fontSize = 14.sp,
-                lineHeight = 20.sp,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis
-            )
+            if (!isCompact) {
+                Text(
+                    text = item.synopsis,
+                    color = LuminaColors.TextSecondary,
+                    fontSize = 14.sp,
+                    lineHeight = 20.sp,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -338,6 +346,7 @@ private fun VodHeroBanner(
 @Composable
 private fun VodPosterCard(
     item: VodItem,
+    posterWidth: androidx.compose.ui.unit.Dp,
     cornerRadius: androidx.compose.ui.unit.Dp,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
@@ -345,7 +354,7 @@ private fun VodPosterCard(
     val accent = Color(item.accentColorHex)
     LuminaFocusSurface(
         onClick = onClick,
-        modifier = modifier.width(154.dp),
+        modifier = modifier.width(posterWidth),
         cornerRadius = cornerRadius
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {

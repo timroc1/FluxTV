@@ -8,10 +8,10 @@ export type VodType = 'movie' | 'series';
 export type PlaylistType = 'demo' | 'm3u' | 'xtream';
 export type QualityBadge = '4K' | 'HDR' | 'FHD' | 'HD' | 'SD' | '60fps' | '50fps' | '5.1' | 'ATMOS' | 'HEVC' | 'AV1';
 
-export type MainDestination = 'onboarding' | 'live_tv' | 'movies' | 'series' | 'search' | 'qr_setup' | 'settings';
+export type MainDestination = 'home' | 'onboarding' | 'live_tv' | 'movies' | 'series' | 'search' | 'qr_setup' | 'settings';
 export type LiveOverlayMode = 'fullscreen' | 'hud_visible' | 'epg_overlay' | 'recent_strip' | 'quick_actions';
 export type EpgColumn = 'rail' | 'groups' | 'grid';
-export type RailItem = 'search' | 'favorites' | 'live_tv' | 'movies' | 'series' | 'qr_setup' | 'settings';
+export type RailItem = 'home' | 'search' | 'favorites' | 'live_tv' | 'movies' | 'series' | 'qr_setup' | 'settings';
 export type QuickActionSheet = 'none' | 'audio_subtitles' | 'stream_info';
 
 export interface Channel {

@@ -7,7 +7,7 @@ const MOBILE_HTML_PAGE = `<!doctype html>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>LuminaTV Setup</title>
+  <title>FluxTV Setup</title>
   <style>
     :root { color-scheme: dark; }
     body {
@@ -44,7 +44,7 @@ const MOBILE_HTML_PAGE = `<!doctype html>
 </head>
 <body>
   <div class="card">
-    <h1>LuminaTV</h1>
+    <h1>FluxTV</h1>
     <p>Send your IPTV playlist straight to your Windows TV player.</p>
     <div class="tabs">
       <button class="tab active" id="tabM3u" onclick="setMode('m3u')">M3U URL</button>
@@ -66,7 +66,7 @@ const MOBILE_HTML_PAGE = `<!doctype html>
       <label>Password</label>
       <input id="password" type="password" placeholder="password">
     </div>
-    <button class="submit" onclick="send()">Send to LuminaTV</button>
+    <button class="submit" onclick="send()">Send to FluxTV</button>
     <div id="status" class="status"></div>
   </div>
   <script>
@@ -80,7 +80,7 @@ const MOBILE_HTML_PAGE = `<!doctype html>
     }
     async function send() {
       const status = document.getElementById('status');
-      status.textContent = 'Sending to LuminaTV...';
+      status.textContent = 'Sending to FluxTV...';
       status.className = 'status';
       const body = {
         mode,

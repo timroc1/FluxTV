@@ -35,6 +35,7 @@ import com.luminatv.app.model.VodType
 import com.luminatv.app.ui.navigation.MainDestination
 import com.luminatv.app.ui.navigation.RailItem
 import com.luminatv.app.ui.navigation.UiEffect
+import com.luminatv.app.ui.screens.HomeScreen
 import com.luminatv.app.ui.screens.LiveTvScreen
 import com.luminatv.app.ui.screens.OnboardingScreen
 import com.luminatv.app.ui.screens.SearchOverlayScreen
@@ -99,6 +100,16 @@ fun LuminaApp(
                 )
         ) {
             when (uiState.destination) {
+                MainDestination.HOME -> {
+                    HomeScreen(
+                        uiState = uiState,
+                        onSelectRailItem = viewModel::selectRailItem,
+                        onWatchChannel = { ch -> viewModel.watchChannelFullScreen(ch) },
+                        onToggleFavorite = viewModel::toggleFavorite,
+                        onOpenSportsGuide = { viewModel.openSportsGuide() }
+                    )
+                }
+
                 MainDestination.ONBOARDING,
                 MainDestination.QR_SETUP -> {
                     var activeUrl by remember { mutableStateOf(onboardingUrl) }

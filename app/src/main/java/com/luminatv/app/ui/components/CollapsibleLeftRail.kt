@@ -18,9 +18,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.QrCode2
@@ -82,8 +85,9 @@ fun CollapsibleLeftRail(
                     onRailFocusChanged(focused)
                 }
             }
-            .padding(vertical = 14.dp, horizontal = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .verticalScroll(rememberScrollState())
+            .padding(vertical = 10.dp, horizontal = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         // Brand emblem
@@ -95,28 +99,21 @@ fun CollapsibleLeftRail(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = if (isExpanded) Arrangement.Start else Arrangement.Center
         ) {
-            Box(
+            androidx.compose.foundation.Image(
+                painter = androidx.compose.ui.res.painterResource(id = com.luminatv.app.R.drawable.app_logo),
+                contentDescription = "FluxTV",
                 modifier = Modifier
                     .size(28.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(LuminaColors.FocusElectricBlue.copy(alpha = 0.22f))
-                    .border(1.dp, LuminaColors.FocusElectricBlue.copy(alpha = 0.65f), RoundedCornerShape(8.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "L",
-                    color = LuminaColors.FocusElectricBlue,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 15.sp
-                )
-            }
+                    .clip(RoundedCornerShape(8.dp)),
+                contentScale = androidx.compose.ui.layout.ContentScale.Fit
+            )
             AnimatedVisibility(
                 visible = isExpanded,
                 enter = fadeIn(tween(150)),
                 exit = fadeOut(tween(100))
             ) {
                 Text(
-                    text = "LuminaTV",
+                    text = "FluxTV",
                     color = LuminaColors.TextPrimary,
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
@@ -128,13 +125,13 @@ fun CollapsibleLeftRail(
         Spacer(modifier = Modifier.height(6.dp))
 
         RailItem.entries.forEachIndexed { idx, item ->
-            if (idx == 5) {
-                Spacer(modifier = Modifier.weight(1f))
+            if (idx == 6) {
+                Spacer(modifier = Modifier.height(6.dp))
             }
             val isSelected = item == selectedItem
             val itemModifier = Modifier
                 .fillMaxWidth()
-                .height(46.dp)
+                .height(40.dp)
                 .let { base ->
                     if (isSelected) base.focusRequester(railFocusRequester) else base
                 }
@@ -195,6 +192,7 @@ fun CollapsibleLeftRail(
 }
 
 private fun iconForRailItem(item: RailItem): ImageVector = when (item) {
+    RailItem.HOME -> Icons.Rounded.Home
     RailItem.SEARCH -> Icons.Rounded.Search
     RailItem.FAVORITES -> Icons.Rounded.Favorite
     RailItem.LIVE_TV -> Icons.Rounded.LiveTv

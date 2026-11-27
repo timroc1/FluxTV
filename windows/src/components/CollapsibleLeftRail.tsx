@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Film, Heart, QrCode, Search, Settings, Tv, MonitorPlay } from 'lucide-react';
+import { Film, Heart, Home, QrCode, Search, Settings, Tv, MonitorPlay } from 'lucide-react';
 import { RailItem } from '../core/types';
+import fluxLogo from '../assets/logo.png';
 
 interface Props {
   selectedItem: RailItem;
@@ -9,6 +10,7 @@ interface Props {
 }
 
 const RAIL_ITEMS: Array<{ id: RailItem; label: string; icon: React.FC<{ size?: number }> }> = [
+  { id: 'home', label: 'Home', icon: Home },
   { id: 'search', label: 'Search', icon: Search },
   { id: 'favorites', label: 'Favorites', icon: Heart },
   { id: 'live_tv', label: 'Live TV', icon: Tv },
@@ -67,26 +69,20 @@ export const CollapsibleLeftRail: React.FC<Props> = React.memo(
               marginBottom: 6
             }}
           >
-            <div
+            <img
+              src={fluxLogo}
+              alt="FluxTV"
               style={{
-                width: 28,
-                height: 28,
-                minWidth: 28,
+                width: 32,
+                height: 32,
+                minWidth: 32,
                 borderRadius: 8,
-                background: 'rgba(59,130,246,0.22)',
-                border: '1px solid rgba(59,130,246,0.65)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: '#3B82F6',
-                fontWeight: 800,
-                fontSize: 15
+                objectFit: 'cover',
+                border: '1px solid rgba(56, 189, 248, 0.35)'
               }}
-            >
-              L
-            </div>
+            />
             {expanded && (
-              <span style={{ fontWeight: 700, fontSize: 16, whiteSpace: 'nowrap' }}>LuminaTV</span>
+              <span style={{ fontWeight: 800, fontSize: 16, whiteSpace: 'nowrap', letterSpacing: '0.04em', background: 'linear-gradient(90deg, #38BDF8, #C084FC)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>FluxTV</span>
             )}
           </div>
 
@@ -95,7 +91,7 @@ export const CollapsibleLeftRail: React.FC<Props> = React.memo(
             const selected = item.id === selectedItem;
             return (
               <React.Fragment key={item.id}>
-                {idx === 5 && <div style={{ flex: 1 }} />}
+                {idx === 6 && <div style={{ flex: 1 }} />}
                 <button
                   type="button"
                   data-rail-item={item.id}
