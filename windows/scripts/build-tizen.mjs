@@ -7,38 +7,54 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const winRoot = path.resolve(__dirname, '..');
 const repoRoot = path.resolve(winRoot, '..');
-const distDir = path.join(winRoot, 'dist');
 const tizenDir = path.join(repoRoot, 'tizen');
 const stageDir = path.join(tizenDir, 'dist');
 const outWgt = path.join(repoRoot, 'FluxTV-SamsungTV.wgt');
 
-if (!fs.existsSync(path.join(distDir, 'index.html'))) {
-  console.error('Error: windows/dist/index.html not found. Run "npm run build" first.');
+const jsBundlePath = path.join(stageDir, 'assets', 'fluxtv-tizen.js');
+if (!fs.existsSync(jsBundlePath)) {
+  console.error('Error: tizen/dist/assets/fluxtv-tizen.js not found. Run Vite with vite.tizen.config.ts first.');
   process.exit(1);
 }
 
-fs.rmSync(stageDir, { recursive: true, force: true });
-fs.mkdirSync(stageDir, { recursive: true });
+// Find emitted CSS filename (usually assets/style.css or assets/index.css)
+const assetsDir = path.join(stageDir, 'assets');
+const cssFile = fs.readdirSync(assetsDir).find((f) => f.endsWith('.css'));
 
-// 1. Copy built web app into tizen/dist
-fs.cpSync(distDir, stageDir, { recursive: true });
-
-// 2. Copy Tizen config.xml and icon.png
+// 1. Copy Tizen config.xml and icon.png into tizen/dist
 fs.copyFileSync(path.join(tizenDir, 'config.xml'), path.join(stageDir, 'config.xml'));
 fs.copyFileSync(path.join(winRoot, 'build', 'icon.png'), path.join(stageDir, 'icon.png'));
 
-// 3. Inject Samsung WebAPIs script into index.html for Tizen TV
-const indexPath = path.join(stageDir, 'index.html');
-let html = fs.readFileSync(indexPath, 'utf8');
-if (!html.includes('$WEBAPIS/webapis/webapis.js')) {
-  html = html.replace(
-    '</head>',
-    '    <script type="text/javascript" src="$WEBAPIS/webapis/webapis.js"></script>\n  </head>'
-  );
-  fs.writeFileSync(indexPath, html, 'utf8');
-}
+// 2. Write a clean Tizen-native index.html (NO type="module", NO crossorigin, NO restrictive CSP)
+const cssTag = cssFile ? `    <link rel="stylesheet" href="./assets/${cssFile}" />\n` : '';
+const tizenHtml = `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>FluxTV</title>
+${cssTag}    <script type="text/javascript" src="$WEBAPIS/webapis/webapis.js"></script>
+    <script type="text/javascript">
+      window.addEventListener('error', function (e) {
+        var root = document.getElementById('root');
+        if (root && root.childNodes.length === 0) {
+          root.innerHTML = '<div style="padding:40px;font-family:sans-serif;color:#F8FAFC;background:#0B0D12;min-height:100vh;">'
+            + '<h2 style="color:#38BDF8;margin:0 0 12px;">FluxTV Startup Error</h2>'
+            + '<pre style="white-space:pre-wrap;color:#FCA5A5;font-size:16px;">'
+            + String(e.message || e.error || 'Unknown error') + '</pre></div>';
+        }
+      });
+    </script>
+  </head>
+  <body style="margin:0;background:#0B0D12;color:#F8FAFC;overflow:hidden;">
+    <div id="root"></div>
+    <script type="text/javascript" src="./assets/fluxtv-tizen.js"></script>
+  </body>
+</html>
+`;
+fs.writeFileSync(path.join(stageDir, 'index.html'), tizenHtml, 'utf8');
 
-// 4. Package tizen/dist/* into FluxTV-SamsungTV.wgt (standard ZIP archive with .wgt extension)
+// 3. Package tizen/dist/* into FluxTV-SamsungTV.wgt (ZIP archive with .wgt extension)
 if (fs.existsSync(outWgt)) fs.rmSync(outWgt, { force: true });
 
 const tempZip = path.join(tizenDir, 'FluxTV-SamsungTV.zip');
