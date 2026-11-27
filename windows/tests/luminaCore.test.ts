@@ -20,6 +20,7 @@ import {
 import { EpgProgram, VodItem } from '../src/core/types';
 import { searchVodItems } from '../src/core/vodSearch';
 import { selectTopNbaLiveChannels } from '../src/core/nbaChannels';
+import { mapTizenKeyCode } from '../src/core/tizenRuntime';
 import { parseXmltvText } from '../src/core/xmltvParser';
 import { extractXtreamSeriesId, parseXtreamSeriesInfo, XtreamUrlBuilder } from '../src/core/xtreamClient';
 import {
@@ -572,5 +573,17 @@ describe('selectTopNbaLiveChannels', () => {
     expect(ranked[0].badgeLabel).toBe('NBA TV');
     expect(ranked.some((r) => r.badgeLabel === 'LEAGUE PASS')).toBe(true);
     expect(ranked.every((r) => r.matchKind !== 'sports')).toBe(true);
+  });
+});
+
+describe('Samsung Tizen TV remote key mapping', () => {
+  it('maps Tizen hardware remote keyCodes to FluxTV navigation keys', () => {
+    expect(mapTizenKeyCode(10009)).toBe('Escape');
+    expect(mapTizenKeyCode(10182)).toBe('TizenExit');
+    expect(mapTizenKeyCode(427)).toBe('PageUp');
+    expect(mapTizenKeyCode(428)).toBe('PageDown');
+    expect(mapTizenKeyCode(10252)).toBe('MediaPlayPause');
+    expect(mapTizenKeyCode(413)).toBe('MediaStop');
+    expect(mapTizenKeyCode(99999)).toBeNull();
   });
 });

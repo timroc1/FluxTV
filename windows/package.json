@@ -10,6 +10,7 @@
     "start": "vite build && electron .",
     "launch": "electron .",
     "dist:win": "tsc --noEmit && vite build && electron-builder --win",
+    "dist:tizen": "tsc --noEmit && vite build && node scripts/build-tizen.mjs",
     "sign:local": "powershell -ExecutionPolicy Bypass -File scripts/sign-local.ps1",
     "test": "vitest run"
   },

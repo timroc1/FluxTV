@@ -15,6 +15,7 @@ windows/dist/
 windows/.vite/
 windows/release/
 windows/certs/
+tizen/dist/
 
 # Large release binaries (root FluxTV-Android.apk & FluxTV-Windows.zip are tracked)
 *.apk
